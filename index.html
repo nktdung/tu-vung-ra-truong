@@ -281,7 +281,14 @@ a.rrow:hover{border-color:var(--blue);background:var(--bluebg)}
 .btcard{display:grid;gap:10px}
 .btcard header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
 .btcard .row{align-items:center}
-#xep-hang:empty{display:none}
+#xep-hang:empty,#nhac-hoc:empty{display:none}
+.wkt{display:grid;gap:10px;border-color:var(--hl);box-shadow:inset 5px 0 0 var(--hl)}
+.wkt header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.wkt.wide{margin-bottom:24px}
+.wknote{margin-bottom:18px}
+.bao{font-size:14px;font-weight:500;color:var(--soft);justify-self:start}
+.bao:disabled{text-decoration:none;cursor:default}
+.btr .bao{min-height:0;padding:0;font-size:inherit;display:inline}
 @keyframes pop{50%{scale:1.035}}
 @keyframes shake{25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
 /* hiệu ứng cuộn */
