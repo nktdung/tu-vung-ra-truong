@@ -10,6 +10,7 @@ Trang học từ vựng và viết lại câu để ôn thi tiếng Anh ra trư�
 | `index.html`, `app.js` | giao diện và cách chạy |
 | `words.json` | từ vựng |
 | `cau.json` | câu viết lại |
+| `mau.json` | công thức 12 dạng câu viết lại |
 | `bai.json` | tóm tắt và đáp án từng bài |
 | `github.js`, `firebase.js`, `firebase-config.js` | đăng nhập và đồng bộ tiến độ |
 | `firestore.rules` | quy tắc bảo mật, dán vào Firebase |

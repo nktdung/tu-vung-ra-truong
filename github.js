@@ -22,7 +22,7 @@ let hetPhien=false;
 T.db=async()=>{
   let f; for(;;){ try{ f=await mo(); break; }catch{ await nghi(20000); } }
   const u=await f.san();
-  if(!u||u.uid!==T.uid){ hetPhien=true; ve(); return new Promise(()=>{}); }  // phiên hết hạn: vẫn học được, chờ đăng nhập lại
+  if(!u||u.uid!==T.uid){ hetPhien=true; ve(); throw {code:'het'}; }  // phiên hết hạn: app.js chuyển sang lưu trên máy, chờ đăng nhập lại
   const ben=async viec=>{ for(;;){ try{ return await viec(); }catch(e){ if(e&&(e.code==='permission-denied'||e.code==='invalid-argument')) throw e; await nghi(20000); } } };
   return {doc:duong=>{ const ten=duong.split('/').pop(), ghi=d=>ben(()=>f.ghi(T.uid,ten,goi(d)));
     return {set:ghi,update:ghi,onSnapshot(co,loi){
