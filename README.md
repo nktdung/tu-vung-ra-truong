@@ -11,6 +11,7 @@ Trang học từ vựng và viết lại câu để ôn thi tiếng Anh ra trư�
 | `words.json` | từ vựng |
 | `cau.json` | câu viết lại |
 | `mau.json` | công thức 12 dạng câu viết lại |
+| `hinh.json`, `hinh-*.json` | hình cho từ vựng (Fluent Emoji của Microsoft, giấy phép MIT, nguyên văn trong `hinh.json`) |
 | `bai.json` | tóm tắt và đáp án từng bài |
 | `github.js`, `firebase.js`, `firebase-config.js` | đăng nhập và đồng bộ tiến độ |
 | `firestore.rules` | quy tắc bảo mật, dán vào Firebase |

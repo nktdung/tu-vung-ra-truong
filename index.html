@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Từ vựng ra trường</title>
-<meta name="description" content="Web học từ vựng và viết lại câu tiếng Anh theo sách New College English để ôn thi ra trường. Mỗi ngày học từ mới, chọn từ đồng nghĩa, gõ từ, xếp mảnh thành câu; 12 dạng viết lại câu (paraphrase) như bị động, câu điều kiện, so sánh, đảo ngữ, mỗi dạng có công thức, ví dụ và bài luyện; mục Hay sai gom chỗ sai nhiều lần; thi thử tự chỉnh cấu trúc đề, có phân tích điểm yếu. Nền xanh lá, con đường qua 6 bài thi tới mũ tốt nghiệp. English vocabulary, spaced repetition, synonyms, paraphrase patterns, mock exam.">
+<meta name="description" content="Web học từ vựng và viết lại câu tiếng Anh theo sách New College English để ôn thi ra trường. Mỗi ngày học từ mới, chọn từ đồng nghĩa, gõ từ, xếp mảnh thành câu; 12 dạng viết lại câu (paraphrase) như bị động, câu điều kiện, so sánh, đảo ngữ, mỗi dạng có công thức, ví dụ và bài luyện; mục Hay sai gom chỗ sai nhiều lần; thi thử tự chỉnh cấu trúc đề, có phân tích điểm yếu; mỗi từ có hình gợi nhớ; tự chọn bài nào là bài thi trong 48 bài. Nền xanh lá, con đường qua 6 bài thi tới mũ tốt nghiệp. English vocabulary, spaced repetition, synonyms, paraphrase patterns, mock exam.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
@@ -447,6 +447,62 @@ th,td{text-align:start;padding:10px 12px 10px 0;border-bottom:1px solid var(--li
 th{font-weight:600;color:var(--soft)}
 td b{font-variant-numeric:tabular-nums}
 
+/* hình gợi nhớ: một cảnh nhỏ trên nền màu, hình lớn đứng trước, hình phụ và hình nhỏ bên cạnh */
+.hinh{margin:0;display:grid;gap:8px;--h:150px;--t:light-dark(#d3f1e1,#3f8a6c);--g:light-dark(#aee3c8,#327259)}
+.hinh.t2{--t:light-dark(#fff0b3,#a98f35);--g:light-dark(#ffe07a,#8c7526)}
+.hinh.t3{--t:light-dark(#ffe0d6,#b7705a);--g:light-dark(#ffc4b2,#985844)}
+.hinh.t4{--t:light-dark(#dfe9ff,#667fbd);--g:light-dark(#bfd2ff,#5168a3)}
+.sc{height:var(--h);border-radius:18px;background:radial-gradient(130% 62% at 50% 116%,var(--g) 99%,transparent) var(--t);display:flex;justify-content:center;align-items:flex-end;padding-bottom:calc(var(--h)*.09);overflow:hidden}
+.sc img{height:auto;aspect-ratio:1;flex:none;user-select:none}
+.sc .a{width:calc(var(--h)*.76)}
+.sc .b{width:calc(var(--h)*.5);margin-inline-start:calc(var(--h)*-.06)}
+.sc .c{width:calc(var(--h)*.36);align-self:flex-start;margin:calc(var(--h)*.09) 0 0 calc(var(--h)*-.1)}
+.ro .sc{align-items:center;gap:calc(var(--h)*.05);padding-bottom:0}
+.ro .sc img{width:min(calc(var(--h)*.6),29%);margin:0;align-self:center}
+.ro .sc .go{width:min(calc(var(--h)*.3),15%)}
+.hinh figcaption{font-size:16px;line-height:1.4;color:var(--soft);text-align:center;text-wrap:balance}
+.hinh.no .sc,.cov.no{display:none}
+.hinh.m{--h:104px;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:center}
+.hinh.m .sc{border-radius:14px}
+.hinh.m figcaption{text-align:start;color:var(--ink)}
+.why .hinh.m{padding-top:5px}
+.ph{justify-self:start;gap:8px;padding:4px 0}
+.cov{width:46px;height:46px;border-radius:14px;background:var(--tint);display:inline-grid;place-items:center;flex:none}
+.cov img{width:78%;height:auto}
+.cov.s{width:40px;height:40px;border-radius:11px}
+.miss p:has(.cov){grid-template-columns:40px minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.2fr);align-items:center}
+
+/* chọn bài thi */
+.chon{display:grid;gap:18px}
+.chon .head{margin:0}
+.chon section{display:grid;gap:12px;padding-top:14px}
+.cbar{position:sticky;top:10px;z-index:3;background:var(--band);color:var(--onband);border-radius:22px;padding:14px 18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 22px;align-items:center;box-shadow:0 10px 24px rgb(4 40 28/.22)}
+.cbar p{font-weight:600;line-height:1.4}
+.slots{display:flex;gap:7px;flex-wrap:wrap}
+.slots>*{width:54px;height:62px;border-radius:13px;border:2px dashed rgb(255 255 255/.4);background:none;padding:0;display:grid;justify-items:center;align-content:center;gap:1px;color:#10241d}
+.slots button{background:var(--hl);border:0;cursor:pointer}
+.slots .cov{background:none;width:34px;height:34px}
+.slots .cov img{width:100%}
+.slots b{font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums}
+.cbar .btn{background:none;color:var(--onband);border-color:rgb(255 255 255/.45);box-shadow:none}
+.cbar .btn:hover{background:rgb(255 255 255/.12)}
+.cbar .btn.main{background:var(--hl);color:#10241d;border-color:transparent;box-shadow:0 3px 0 light-dark(#b98f00,#9d7c0c)}
+.cbar .btn.main:hover{background:#ffe569}
+.pickg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pickl{display:grid;grid-template-columns:56px minmax(0,1fr) 28px;gap:12px;align-items:start;text-align:start;background:var(--sheet);border:2px solid var(--line);border-radius:18px;padding:14px;cursor:pointer;transition:translate .12s}
+.pickl:hover{border-color:var(--blue)}
+.pickl:active{translate:0 2px}
+.pickl .cov{width:56px;height:56px;border-radius:15px}
+.pickl b{display:block;font:600 17px/1.35 var(--book)}
+.pickl small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:3px}
+.pickl i{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:transparent}
+.pickl[aria-pressed=true]{border-color:light-dark(#d0a90c,#f2cb33);background:var(--pale)}
+.pickl[aria-pressed=true] i{background:var(--hl);border-color:transparent;color:#10241d}
+.pickl[aria-pressed=true] .cov{background:var(--hl)}
+.toc>header{align-items:center;padding-bottom:4px}
+.toc>p{font-size:15px;padding-bottom:12px}
+@media(max-width:480px){.stop.low span{position:absolute;left:0;bottom:calc(100% + 8px)}}
+
 @media(max-width:1000px){
   .top a{padding:0 9px}
   .brand{margin-inline-end:8px}
@@ -536,6 +592,19 @@ td b{font-variant-numeric:tabular-nums}
   .exbar{margin:-24px -16px 18px;border-radius:0;border-inline:0;padding-inline:16px}
   .score{padding:22px 20px;grid-template-columns:minmax(0,1fr);border-radius:20px}
   .score>b{font-size:72px}
+  .study .hinh:not(.m){--h:136px}
+  .hinh figcaption{font-size:15.5px}
+  .hinh.m{--h:88px;grid-template-columns:148px minmax(0,1fr);gap:12px}
+  .miss p:has(.cov){grid-template-columns:40px minmax(0,1fr);column-gap:12px}
+  .miss p:has(.cov) .cov{grid-row:1/4}
+  .miss p:has(.cov)>:not(.cov){grid-column:2}
+  .pickg{grid-template-columns:minmax(0,1fr);gap:10px}
+  .cbar{top:6px;grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:10px;border-radius:18px;margin-inline:-6px}
+  .cbar .slots{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px}
+  .cbar .slots>*{flex:1 0 46px;width:46px;height:56px}
+  .cbar p{font-size:14.5px}
+  .cbar .btn{min-height:44px;padding:8px 14px}
+  .cbar a.btn{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.conf{display:none}}
 </style>
