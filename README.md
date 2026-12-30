@@ -14,7 +14,7 @@ Trang học từ vựng và viết lại câu để ôn thi tiếng Anh ra trư�
 | `hinh.json`, `hinh-*.json` | hình cho từ vựng (Fluent Emoji của Microsoft, giấy phép MIT, nguyên văn trong `hinh.json`) |
 | `bai.json` | tóm tắt và đáp án từng bài |
 | `github.js`, `firebase.js`, `firebase-config.js` | đồng bộ tiến độ |
-| `tai-khoan.js` | đăng nhập, hồ sơ, bảng xếp hạng theo nhóm |
+| `tai-khoan.js` | đăng nhập, hồ sơ, bảng xếp hạng |
 | `firestore.rules` | quy tắc bảo mật, dán vào Firebase |
 | `sw.js`, `manifest.webmanifest` | mở khi mất mạng, thêm ra màn hình chính |
 
