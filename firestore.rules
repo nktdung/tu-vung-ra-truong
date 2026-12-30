@@ -1,12 +1,52 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Mỗi người chỉ đọc và ghi được tiến độ học của chính mình. Mọi chỗ khác đều bị chặn.
+
+    // Tiến độ học: mỗi người chỉ đọc và ghi được của chính mình.
     match /users/{uid}/hoc/{ten} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && ten in ['words', 'paras', 'state']
-        && request.resource.data.keys().hasOnly(['items', 'set', 'days', 'exams']);
+        && ((ten in ['words', 'paras', 'state']
+             && request.resource.data.keys().hasOnly(['items', 'set', 'days', 'exams']))
+            || (ten == 'nhom'
+             && request.resource.data.keys().hasOnly(['ds'])
+             && request.resource.data.ds is list && request.resource.data.ds.size() <= 20));
+    }
+
+    // Nhóm học: ai có mã mời thì mở được tên nhóm, không ai xem được danh sách mọi nhóm.
+    match /nhom/{ma} {
+      function laChu() { return get(/databases/$(database)/documents/nhom/$(ma)).data.chu == request.auth.uid; }
+      function nhomDung() {
+        let d = request.resource.data;
+        return ma.matches('^[A-Z0-9]{8}$') && d.keys().hasOnly(['ten', 'chu', 'luc'])
+          && d.ten is string && d.ten.size() > 0 && d.ten.size() <= 40
+          && d.chu == request.auth.uid && d.luc == request.time;
+      }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && nhomDung();
+      allow delete: if request.auth != null && resource.data.chu == request.auth.uid;
+
+      // Bảng xếp hạng: chỉ người trong nhóm xem được, mỗi người chỉ sửa được dòng của mình.
+      match /nguoi/{uid} {
+        function dongDung() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['ten', 'anh', 'ngay', 'tong', 'chuoi', 'luc'])
+            && d.ten is string && d.ten.size() > 0 && d.ten.size() <= 30
+            && d.anh is string && d.anh.size() <= 400
+            && d.anh.matches('^$|^e:.{1,16}$|^https://lh3[.]googleusercontent[.]com/.*$')
+            && d.ngay is map && d.ngay.size() <= 40
+            && d.tong is int && d.tong >= 0 && d.tong <= 1000000
+            && d.chuoi is int && d.chuoi >= 0 && d.chuoi <= 5000
+            && d.luc == request.time;
+        }
+        allow get: if request.auth != null && (request.auth.uid == uid
+          || exists(/databases/$(database)/documents/nhom/$(ma)/nguoi/$(request.auth.uid)));
+        allow list: if request.auth != null && request.query.limit <= 200
+          && exists(/databases/$(database)/documents/nhom/$(ma)/nguoi/$(request.auth.uid));
+        allow create, update: if request.auth != null && request.auth.uid == uid && dongDung()
+          && existsAfter(/databases/$(database)/documents/nhom/$(ma));
+        allow delete: if request.auth != null && (request.auth.uid == uid || laChu());
+      }
     }
   }
 }
