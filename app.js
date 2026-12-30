@@ -1,5 +1,5 @@
 /* Từ vựng ra trường
-   Dữ liệu: words.json (từ), cau.json (câu viết lại), mau.json (công thức từng dạng câu), hinh.json và hinh-0..n.json (hình gợi nhớ), bai.json (tóm tắt và đáp án từng bài). Mỗi dòng là một bản ghi.
+   Dữ liệu: words.json (từ), cau.json (câu viết lại), mau.json (công thức từng dạng câu), hinh.json và hinh-0..n.json (hình gợi nhớ), bai.json (tóm tắt và câu hỏi tự luận từng bài), tap.json (bài tập trong sách làm được ngay trên trang). Mỗi dòng là một bản ghi.
    Tiến độ: một mảng cho mỗi mục [hộp, ngày ôn, ngày đầu, ngày cuối, số lần đúng, số lần sai, thời điểm lưu]
    Giữ nguyên id của từ và câu khi sửa dữ liệu, vì tiến độ đã lưu dựa vào id. */
 {
@@ -508,7 +508,7 @@ function vHome(){
     :l<0?'Ngày thi đã qua. Đổi ngày khác nếu bạn thi lại.':l===0?'Hôm nay thi rồi. Xem lướt mục Hay sai rồi đi thi thật thoải mái nhé.'
     :`Còn ${l} ngày tới ngày thi. Để học hết ${so(rest)} từ trong lịch và chừa ${keep} ngày cuối ôn lại, mỗi ngày cần khoảng ${need} từ mới.`;
   const mock=ex&&!ex.done?'Làm tiếp đề thi thử':'Thi thử', others=LESSONS.filter(x=>!isEx(x[0])), extN=W.length-six.length, extC=C.length-tc.n;
-  const bad=missed('w').length+missed('c').length, bad2=missed('w',2).length+missed('c',2).length;
+  const bad=missed('w').length+missed('c').length, bad2=missed('w',2).length+missed('c',2).length, bt=btNext();
   return `<div class="band"><div class="in">
     <div class="plan"><h1>${h1}</h1><p>${lead}</p>
       <div class="row">${bits.length||waiting?`<button type="button" class="btn main" data-do="daily"${waiting?' disabled':''}>${did?'Học tiếp':'Bắt đầu học'}</button><a class="btn" href="#thi-thu">${mock}</a>`
@@ -528,7 +528,11 @@ function vHome(){
         ${LESSONS.filter(x=>isEx(x[0])).map(x=>lessonRow(...x)).join('')}</section>
       <section class="card wk"><header><h2>7 ngày qua</h2>${run>1?`<b>${run} ngày liền</b>`:''}</header>
         <div class="week${wk.some(x=>x.n)?'':' zero'}">${wk.map(x=>`<div class="${x.n?'':'none'}"><div class="col">${x.n||''}<i style="height:${x.n?Math.max(8,x.n/top*76):6}px"></i></div><span${x.now?' class="now"':''}>${x.d}</span></div>`).join('')}</div>
-        <p class="soft">${wk.some(x=>x.n)?'Số câu đã trả lời mỗi ngày.':'Học xong buổi đầu tiên, số câu bạn trả lời mỗi ngày sẽ hiện ở đây.'}</p></section></div>
+        <p class="soft">${wk.some(x=>x.n)?'Số câu đã trả lời mỗi ngày.':'Học xong buổi đầu tiên, số câu bạn trả lời mỗi ngày sẽ hiện ở đây.'}</p></section>
+        ${bt.pick?`<section class="card btcard"><header><h2>Bài tập trong sách</h2><b>${so(bt.all.done)}/${so(bt.all.n)} câu</b></header>
+          <p>Bài ${bt.pick.x[0]}, <span class="en">${esc(bt.pick.x[1])}</span>: ${bt.pick.done?`còn ${bt.pick.n-bt.pick.done} trong ${bt.pick.n} câu chưa làm`:`${bt.pick.n} câu trắc nghiệm, đúng sai, điền từ`}.</p>
+          <div class="row"><a class="btn small" href="#bai-doc/${bt.pick.x[0]}/bai-tap">${bt.pick.done?'Làm tiếp bài tập':'Làm bài tập'}</a><a class="link" href="#bai-doc">Chọn bài khác</a></div></section>`:''}
+        <div id="xep-hang"></div></div>
       <div><section class="card kh"><h2>Kế hoạch</h2>
         <div class="two"><label class="field" for="exam">Ngày thi<input type="date" id="exam" value="${esc(P.set.exam)}"></label>
         <label class="field" for="per">Từ mới mỗi ngày<select id="per">${[...new Set([...PER,P.set.n])].sort((a,b)=>a-b).map(x=>`<option value="${x}"${x===P.set.n?' selected':''}>${x} từ</option>`).join('')}</select></label></div>
@@ -743,7 +747,7 @@ const num2 = (k,step,label,note='') => `<div class="field"><label for="se-${k}">
 function vExam(){
   if(ex) return paper(ex.done);
   if(P.set.de) setup=cleanSetup(P.set.de);
-  const hist=Object.values(P.exams).sort((a,b)=>b.at-a.at).slice(0,12), sel=(id,label,vals)=>`<label class="field">${label}<select id="se-${id}">${vals.map(([v,t])=>`<option value="${v}"${String(v)===String(setup[id])?' selected':''}>${t}</option>`).join('')}</select></label>`;
+  const hist=Object.values(P.exams).filter(e=>e&&!e.bt).sort((a,b)=>b.at-a.at).slice(0,12), sel=(id,label,vals)=>`<label class="field">${label}<select id="se-${id}">${vals.map(([v,t])=>`<option value="${v}"${String(v)===String(setup[id])?' selected':''}>${t}</option>`).join('')}</select></label>`;
   return `<section class="wrap"><header class="head"><h1>Thi thử</h1><p class="soft">Trường bạn ra đề thế nào thì chỉnh số câu, thời gian và cách tính điểm theo như vậy, trang sẽ nhớ cho lần sau. Các số có sẵn chỉ là gợi ý, không phải cấu trúc đề của trường.</p></header>
     <div class="duo"><div class="card"><div class="set">
       ${num2('syn',5,'Số câu đồng nghĩa')}${num2('cau',5,'Số câu viết lại')}
@@ -791,27 +795,102 @@ function runClock(){
   tick=setInterval(()=>{ if(!ex||ex.done) return clearInterval(tick); if(Date.now()>=ex.end){ clearInterval(tick); hand(); return; } const c=$('#clock'); if(c) c.textContent=clock(); },1000);
 }
 
-/* ---------- bài đọc: tóm tắt, ý chính, đáp án bài tập trong sách ---------- */
-const readRow = x => { const b=byB[x[0]], n=(ofL[x[0]]||[]).length; return b?`<a class="rrow${isEx(x[0])?' star':''}" href="#bai-doc/${x[0]}"><span class="no">${x[0]}</span><span><b>${esc(x[1])}</b><small>${esc(b.vt)}</small></span>${svg('go',20)}</a>`
+/* ---------- bài tập trong sách: làm ngay trên trang, chấm từng câu ----------
+   TAP[bài] = các phần bài tập. Mỗi phần có k: 'mc' (chọn một câu trả lời), 'ch' (chọn một nhãn trong L, ví dụ True / False), 'bank' (chọn từ trong khung B).
+   Kết quả lưu ở P.exams['b'+bài].bt[số phần] = [đúng, đã làm, ngày làm, lựa chọn của từng câu, ngày bắt đầu lượt được tính, lượt này có tính];
+   bt.o = tự chấm các câu tự luận. Làm lại một phần trong cùng ngày thì không cộng thêm vào số câu của ngày. */
+let TAP={};
+function tapOk(x){
+  const out={}, str=s=>typeof s==='string', int=(a,n)=>Number.isInteger(a)&&a>=0&&a<n;
+  if(!x||typeof x!=='object') return out;
+  for(const l of Object.keys(x)){
+    if(!/^\d-\d+$/.test(l)||!Array.isArray(x[l])) continue;
+    const gs=x[l].filter(G=>G&&str(G.t)&&str(G.p)&&str(G.h)&&Array.isArray(G.i)&&G.i.length&&G.i.length<200&&(
+      G.k==='mc'?G.i.every(it=>Array.isArray(it)&&str(it[0])&&Array.isArray(it[1])&&it[1].length>1&&it[1].length<7&&it[1].every(str)&&int(it[2],it[1].length))
+      :G.k==='ch'?Array.isArray(G.L)&&G.L.length>1&&G.L.length<9&&G.L.every(str)&&G.i.every(it=>Array.isArray(it)&&str(it[0])&&int(it[1],G.L.length))
+      :G.k==='bank'&&Array.isArray(G.B)&&G.B.length>1&&G.B.length<36&&G.B.every(str)&&G.i.every(it=>Array.isArray(it)&&str(it[0])&&int(it[1],G.B.length))));
+    if(gs.length) out[l]=gs;
+  }
+  return out;
+}
+const em = s => esc(s).replace(/\*([^*]+)\*/g,'<mark>$1</mark>');
+const btA = (G,it) => G.k==='mc'?it[2]:it[1];
+const isDay = x => typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x);
+function btOpts(G,it,ii){
+  if(G.k==='mc') return it[1].map((t,i)=>[i,t]);
+  if(G.k==='ch') return G.L.map((t,i)=>[i,t]);
+  const n=G.B.length, a=it[1]; if(n<=8) return G.B.map((t,i)=>[i,t]);
+  const s=new Set([a]); let x=a*7+ii*13+3; while(s.size<6){ x=(x*31+17)%997; s.add(x%n); } // khung nhiều từ: mỗi câu hiện 6 từ, luôn có từ đúng
+  return [...s].sort((p,q)=>p-q).map(i=>[i,G.B[i]]);
+}
+/* Bản lưu có thể tới từ máy khác hoặc từ file nhập: chỉ tin chuỗi lựa chọn, số câu đúng luôn tính lại. */
+function btG(l,g){
+  const G=TAP[l][g], n=G.i.length, r=P.exams['b'+l]?.bt?.[g], ok=Array.isArray(r)&&typeof r[3]==='string'&&r[3].length===n&&/^[-0-9a-z]*$/.test(r[3]);
+  const s=ok?r[3]:'-'.repeat(n); let a=0,b=0; for(let i=0;i<n;i++) if(s[i]!=='-'){ b++; if(parseInt(s[i],36)===btA(G,G.i[i])) a++; }
+  return [a,b,ok&&isDay(r[2])?r[2]:'',s,ok&&isDay(r[4])?r[4]:'',ok&&r[5]?1:0];
+}
+const btO = l => { const n=byB[l].q.length, s=P.exams['b'+l]?.bt?.o; return typeof s==='string'&&s.length===n&&/^[-01]*$/.test(s)?s:'-'.repeat(n); };
+const btTally = l => { let n=0,done=0,right=0; (TAP[l]||[]).forEach((G,g)=>{ const r=btG(l,g); n+=G.i.length; done+=r[1]; right+=r[0]; }); return {n,done,right}; };
+function btSave(l,g,r){
+  const k='b'+l, o=P.exams[k], bt={...(o&&o.bt&&typeof o.bt==='object'?o.bt:{}),[g]:r};
+  P.exams[k]={at:(o&&o.at)||now(),ts:now(),l,sy:[0,0],ca:[0,0],mins:0,used:0,wt:0,bt}; if(g!=='o') bt[g]=btG(l,g); const t=btTally(l); P.exams[k].sy=[t.right,t.done]; touch('s','e/'+k);
+}
+/* cộng một câu vào số câu của ngày (cùng chỗ với grade), không tạo thẻ ôn */
+function credit(ok){ const d=[...dayLog()]; d[1]++; if(ok) d[2]++; P.days[dayKey()]=d; touch('s','d/'+dayKey()); }
+function btItem(l,g,ii){
+  const G=TAP[l][g], it=G.i[ii], r=btG(l,g), c=r[3][ii], done=c!=='-', pick=done?parseInt(c,36):-1, a=btA(G,it), ok=pick===a, note=it[G.k==='mc'?3:2];
+  const ansT=G.k==='mc'?it[1][a]:G.k==='ch'?G.L[a]:G.B[a];
+  const q=em(it[0]).replace('___',done&&ansT!=='X'?`<b class="fill">${esc(ansT)}</b>`:'<i class="gap"></i>');
+  const cls=i=>done?(i===a?'good':i===pick?'bad':'dim'):'', at=i=>`data-do="bt" data-l="${l}" data-g="${g}" data-i="${ii}" data-a="${i}"${done?' disabled':''}`, opts=btOpts(G,it,ii);
+  const body=G.k==='mc'?`<div class="opts long">${opts.map(([i,t],n)=>`<button type="button" class="opt ${cls(i)}" ${at(i)}><span>${'abcdef'[n]}</span><span class="en">${em(t)}</span>${done&&i===a?'<em>Đúng</em>':done&&i===pick?'<em>Bạn chọn</em>':''}</button>`).join('')}</div>`
+    :`<div class="btc${G.k==='bank'?' en':''}">${opts.map(([i,t])=>`<button type="button" class="${cls(i)}" ${at(i)}>${esc(t)}</button>`).join('')}</div>`;
+  return `<li id="bt-${l}-${g}-${ii}" class="${done?(ok?'ok':'no'):''}"><p class="en btq">${q}</p>${body}${done?`<p class="btr ${ok?'good':'bad'}">${ok?'Đúng.':`Chưa đúng. Đáp án: <b class="en">${esc(ansT)}</b>.`}${typeof note==='string'&&note?` <span>${esc(note)}</span>`:''}</p>`:''}</li>`;
+}
+const btBadge = (r,n) => `<span class="bts ${r[1]>=n?(r[0]===n?'full':'done'):r[1]?'part':''}">${r[1]>=n?`Đúng ${r[0]}/${n}`:r[1]?`Đang làm ${r[1]}/${n}`:`${n} câu`}</span>`;
+const btEnd = (l,g,r,n) => r[1]<n?'':`<p><b>Đúng ${r[0]}/${n} câu.</b> ${r[0]===n?'Phần này bạn làm đúng hết.':'Xem lại những câu sai ở trên, rồi làm lại cho nhớ.'}</p><button type="button" class="btn small" data-do="btagain" data-l="${l}" data-g="${g}">Làm lại phần này</button>`;
+function btGroup(l,g){
+  const G=TAP[l][g], r=btG(l,g), n=G.i.length, key='bt'+l+'-'+g;
+  return `<details class="bt arr" id="bt-${l}-${g}" data-l="${key}"${openL.has(key)?' open':''}><summary><span><b class="en">${esc(G.t)}</b><small>Trang ${esc(G.p)}</small></span>${btBadge(r,n)}</summary>
+    <div class="in"><p class="soft">${esc(G.h)}</p><ol>${G.i.map((_,i)=>btItem(l,g,i)).join('')}</ol><div class="bte" aria-live="polite">${btEnd(l,g,r,n)}</div></div></details>`;
+}
+const btSum = l => { const t=btTally(l); return t.done?`Đã làm ${t.done}/${t.n} câu, đúng ${t.right}.`:`${t.n} câu, chia thành ${TAP[l].length} phần như trong sách.`; };
+function btPaint(l,g,ii){
+  const box=$('#bt-'+l+'-'+g); if(!box) return; const G=TAP[l][g], r=btG(l,g), n=G.i.length;
+  if(ii<0) box.querySelector('ol').innerHTML=G.i.map((_,i)=>btItem(l,g,i)).join(''); else { const li=$('#bt-'+l+'-'+g+'-'+ii); if(li) li.outerHTML=btItem(l,g,ii); }
+  box.querySelector('.bts').outerHTML=btBadge(r,n); box.querySelector('.bte').innerHTML=btEnd(l,g,r,n);
+  const s=$('#bt-sum'); if(s) s.textContent=btSum(l);
+  (box.querySelector('ol button:not(:disabled)')||box.querySelector('.bte button')||box.querySelector('summary')).focus({preventScroll:true});
+}
+/* bài nên làm bài tập tiếp: bài đã bắt đầu học từ mà còn câu chưa làm, bài thi đứng trước */
+function btNext(){
+  const seenL=new Set(); for(const w of W) if(P.w[w.id]) seenL.add(w.l);
+  const ord=[...LESSONS.filter(x=>isEx(x[0])),...LESSONS.filter(x=>!isEx(x[0]))].filter(x=>TAP[x[0]]), all={n:0,done:0}; let a=null, b=null;
+  for(const x of ord){ const t=btTally(x[0]); all.n+=t.n; all.done+=t.done; if(t.done<t.n){ b??={x,...t}; if(seenL.has(x[0])) a??={x,...t}; } }
+  return {pick:a||b,all};
+}
+
+/* ---------- bài đọc: tóm tắt, ý chính, bài tập trong sách ---------- */
+const readRow = x => { const b=byB[x[0]], n=(ofL[x[0]]||[]).length; return b?`<a class="rrow${isEx(x[0])?' star':''}" href="#bai-doc/${x[0]}"><span class="no">${x[0]}</span><span><b>${esc(x[1])}</b><small>${esc(b.vt)}</small>${TAP[x[0]]?(t=>`<small class="n">Bài tập: ${t.done?`đã làm ${t.done}/${t.n} câu, đúng ${t.right}`:`${t.n} câu`}</small>`)(btTally(x[0])):''}</span>${svg('go',20)}</a>`
   :`<div class="rrow off"><span class="no">${x[0]}</span><span><b>${esc(x[1])}</b><small>Chưa có tóm tắt${n?`, đã có ${n} từ`:''}</small></span></div>`; };
 const ansHtml=t=>{const p=String(t).split(' · ');if(p.length<2)return `<p class="en"><b>${esc(t)}</b></p>`;const long=p.some(x=>x.length>28);return `<ul class="al en${long?'':' chips'}">${p.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`};
 function vRead(){
   const b=rd&&byB[rd];
   if(!b){
     const star=LESSONS.filter(x=>isEx(x[0])), rest=LESSONS.filter(x=>!isEx(x[0])), done=rest.filter(x=>byB[x[0]]).length;
-    return `<section class="wrap"><header class="head"><h1>Bài đọc</h1><p class="soft">Tóm tắt tiếng Việt, ý chính và đáp án bài tập trong sách của từng bài. Đọc phần này trước để hiểu bài nói gì, rồi học từ và câu của bài đó.</p></header>
+    return `<section class="wrap"><header class="head"><h1>Bài đọc và bài tập</h1><p class="soft">Tóm tắt tiếng Việt, ý chính và bài tập trong sách của từng bài. Đọc tóm tắt để hiểu bài nói gì, làm bài tập của sách ngay trên trang, rồi học từ và câu của bài đó.</p></header>
       <section class="rlist"><h2>${nEx()}</h2>${star.map(readRow).join('')}<p style="padding-top:8px"><a class="link" href="#hom-nay/bai-thi">Chọn bài thi khác</a></p></section>
       ${!rest.length?'':`<section class="rlist" style="padding-top:34px"><h2>${rest.length} bài khác trong sách</h2><p class="soft">${done?`Đã có tóm tắt ${done}/${rest.length} bài.`:'Phần tóm tắt các bài này đang được soạn thêm.'}</p>
         <div class="parts">${PARTS.map((n,i)=>`<section><h3>${esc(n)}</h3>${rest.filter(x=>x[0][0]==i+1).map(readRow).join('')}</section>`).join('')}</div></section>`}</section>`;
   }
-  const i=LESSONS.findIndex(x=>x[0]===b.l), L=LESSONS[i], has=B.map(x=>x.l), at=has.indexOf(b.l), prev=has[at-1], nxt=has[at+1], ws=ofL[b.l]||[], cs=cOfL[b.l]||[], t=tally(ws);
+  const i=LESSONS.findIndex(x=>x[0]===b.l), L=LESSONS[i], G=TAP[b.l]||[], so0=btO(b.l), has=B.map(x=>x.l), at=has.indexOf(b.l), prev=has[at-1], nxt=has[at+1], ws=ofL[b.l]||[], cs=cOfL[b.l]||[], t=tally(ws);
   return `<article class="wrap read"><p><a class="link" href="#bai-doc">Tất cả bài đọc</a></p>
     <header class="head"><p class="tag">Bài ${b.l}${isEx(b.l)?' · bài thi':''} · trang ${L[2]}</p><h1 class="en">${esc(L[1])}</h1><p class="vt">${esc(b.vt)}</p></header>
-    <div class="row">${ws.length?`<button type="button" class="btn main" data-do="lesson" data-l="${b.l}">Học ${ws.length} từ của bài</button><button type="button" class="btn" data-do="listof" data-l="${b.l}">Xem từ</button>`:''}${cs.length?`<button type="button" class="btn" data-do="cauof" data-l="${b.l}">${cs.length} câu viết lại</button>`:''}</div>
+    <div class="row">${ws.length?`<button type="button" class="btn main" data-do="lesson" data-l="${b.l}">Học ${ws.length} từ của bài</button><button type="button" class="btn" data-do="listof" data-l="${b.l}">Xem từ</button>`:''}${cs.length?`<button type="button" class="btn" data-do="cauof" data-l="${b.l}">${cs.length} câu viết lại</button>`:''}${G.length?`<a class="btn" href="#bai-doc/${b.l}/bai-tap">Bài tập trong sách</a>`:''}</div>
     ${ws.length&&(t.known||t.learn)?`<p class="soft">Đã thuộc ${t.known}/${t.n} từ${t.learn?`, đang học ${t.learn}`:''}.</p>`:''}
     <section><h2>Tóm tắt</h2>${b.s.map(x=>`<p>${esc(x)}</p>`).join('')}</section>
     ${b.y.length?`<section><h2>Ý chính cần nhớ</h2><ul>${b.y.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`:''}
-    ${b.q.length?`<section><h2>Bài tập trong sách và đáp án</h2><p class="soft">Tự trả lời trước, rồi bấm vào câu hỏi để xem đáp án.</p>${b.q.map(q=>`<details class="qa arr"><summary><span class="en">${esc(q[0])}</span></summary><div class="in">${ansHtml(q[1])}${q[2]?`<p class="soft">${esc(q[2])}</p>`:''}</div></details>`).join('')}</section>`:''}
+    ${G.length?`<section class="btsec" id="bai-tap"><h2>Bài tập trong sách</h2><p class="soft">Làm ngay tại đây, chọn xong là biết đúng sai. <span id="bt-sum">${btSum(b.l)}</span></p>${G.map((_,g)=>btGroup(b.l,g)).join('')}</section>`:''}
+    ${b.q.length?`<section${G.length?'':' id="bai-tap"'}><h2>${G.length?'Câu hỏi tự luận trong sách':'Câu hỏi trong sách và đáp án'}</h2><p class="soft">Tự trả lời trước, nói ra hoặc viết ra giấy. Sau đó bấm vào câu hỏi để so với đáp án mẫu và tự đánh dấu.</p>${b.q.map((q,n)=>`<details class="qa arr${so0[n]==='1'?' ok':so0[n]==='0'?' no':''}" id="qa-${b.l}-${n}"><summary><span class="en">${esc(q[0])}</span></summary><div class="in">${ansHtml(q[1])}${q[2]?`<p class="soft">${esc(q[2])}</p>`:''}<div class="row self">${[['1','Mình trả lời đúng ý'],['0','Chưa đúng, cần xem lại']].map(([v,t])=>`<button type="button" class="btn small" data-do="bto" data-l="${b.l}" data-i="${n}" data-a="${v}" aria-pressed="${so0[n]===v}">${t}</button>`).join('')}</div></div></details>`).join('')}</section>`:''}
     <nav class="row pn" aria-label="Bài khác">${prev?`<a class="btn" href="#bai-doc/${prev}">Bài trước: ${prev}</a>`:''}${nxt?`<a class="btn" href="#bai-doc/${nxt}">Bài sau: ${nxt}</a>`:''}</nav></article>`;
 }
 
@@ -837,7 +916,12 @@ function takeIn(text){
   for(const d of Object.keys(fd)){ const a=fd[d]; if(!/^\d{4}-\d\d-\d\d$/.test(d)||!Array.isArray(a)) continue;
     const b=P.days[d]||[0,0,0,0], m=b.map((x,j)=>Math.max(x,num(a[j],0,1e5)||0)); if(m.some((x,j)=>x>b[j])){ P.days[d]=m; touch('s','d/'+d); } }
   const fe=o.exams&&typeof o.exams==='object'?o.exams:{}, pair=x=>Array.isArray(x)&&x.length===2&&x.every(y=>num(y,0,1e4)!==null);
-  for(const i of Object.keys(fe)){ const e=fe[i]; if(!/^x\d+$/.test(i)||!e||typeof e!=='object'||num(e.ts,0,soon)===null||!pair(e.sy)||!pair(e.ca)) continue; const ts=num(e.ts,0,soon);
+  for(const i of Object.keys(fe)){ const e=fe[i];
+    if(/^b\d-\d+$/.test(i)){ const l=i.slice(1), ts=e&&typeof e==='object'?num(e.ts,0,soon):null; if(ts===null||!byB[l]||!e.bt||typeof e.bt!=='object'||(P.exams[i]&&P.exams[i].ts>=ts)) continue;
+      const bt={}; (TAP[l]||[]).forEach((G,g)=>{ const r=e.bt[g]; if(Array.isArray(r)&&typeof r[3]==='string'&&r[3].length===G.i.length&&/^[-0-9a-z]*$/.test(r[3])) bt[g]=[0,0,isDay(r[2])?r[2]:'',r[3],isDay(r[4])?r[4]:'',r[5]?1:0]; });
+      if(typeof e.bt.o==='string'&&e.bt.o.length===byB[l].q.length&&/^[-01]*$/.test(e.bt.o)) bt.o=e.bt.o;
+      P.exams[i]={at:num(e.at,0,1e14)||0,ts,l,sy:[0,0],ca:[0,0],mins:0,used:0,wt:0,bt}; const t=btTally(l); P.exams[i].sy=[t.right,t.done]; touch('s','e/'+i); continue; }
+    if(!/^x\d+$/.test(i)||!e||typeof e!=='object'||num(e.ts,0,soon)===null||!pair(e.sy)||!pair(e.ca)) continue; const ts=num(e.ts,0,soon);
     if(!P.exams[i]||ts>P.exams[i].ts){ P.exams[i]={at:num(e.at,0,1e14)||0,ts,l:/^(six|all|\d-\d+)$/.test(e.l)?e.l:'six',sy:[...e.sy],ca:[...e.ca],mins:num(e.mins,0,1e4)||0,used:num(e.used,0,1e7)||0,wt:num(e.wt,0,9)||0}; touch('s','e/'+i); } }
   saveLocal(); return n;
 }
@@ -856,13 +940,41 @@ function nav(){
 }
 function render(up){
   document.body.classList.toggle('studying',view==='hom-nay'&&!!ses&&!chon);
-  main.innerHTML=VIEWS[view][3](); fill(); ahead();
+  main.innerHTML=VIEWS[view][3](); fill(); ahead(); reveal(up); onScroll();
+  document.dispatchEvent(new CustomEvent('tvrt:render',{detail:{view}})); /* bản GitHub nghe sự kiện này để điền bảng xếp hạng vào #xep-hang */
   if(up){ scrollTo(0,0); if(view==='hom-nay'&&ses&&!chon){ const a=$('#ans'); if(a) a.focus({preventScroll:true}); else main.focus({preventScroll:true}); } }
   runClock();
 }
+/* ---------- hiệu ứng cuộn: khối hiện dần khi cuộn tới, vạch tiến độ đọc, nút lên đầu trang ----------
+   Chỉ thêm lớp bằng mã nên không có mã thì mọi thứ vẫn hiện bình thường. Không chạy trong buổi học, khi đang thi, và khi máy đặt giảm chuyển động. */
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const RV='.band .plan,.band .scene,.mode,.card,.rrow,.pat,.read>section,.read>.head,.others,.foot,.head,.rlist>h2,.parts h3,.miss,.set,.score';
+let rvIO=null, rvQ=[], rvT=0;
+function reveal(all){
+  rvIO?.disconnect(); rvIO=null;
+  if(calm.matches||!('IntersectionObserver' in window)||ses||(ex&&!ex.done&&view==='thi-thu')) return;
+  const done=e=>{ const t=e.currentTarget; if(e.target!==t) return; t.classList.remove('rv','in'); t.style.removeProperty('--rd'); t.removeEventListener('transitionend',done); };
+  rvIO=new IntersectionObserver(es=>{ let k=0; for(const e of es){ if(!e.isIntersecting) continue; const t=e.target; rvIO.unobserve(t); t.style.setProperty('--rd',Math.min(k++,7)*50+'ms'); t.addEventListener('transitionend',done); t.classList.add('in'); } },{rootMargin:'0px 0px -5% 0px'});
+  const floor=innerHeight*.95;
+  for(const el of main.querySelectorAll(RV)){ if(el.parentElement.closest(RV)) continue; if(!all&&el.getBoundingClientRect().top<floor) continue; el.classList.add('rv'); rvIO.observe(el); }
+}
+/* số lớn ở đầu trang Hôm nay chạy từ 0 lên khi vừa mở trang */
+function numUp(){
+  if(calm.matches) return;
+  for(const b of main.querySelectorAll('.sums b')){ const n=b.firstChild, to=n&&n.nodeType===3?parseInt(n.nodeValue,10):NaN; if(!(to>0)) continue; const t0=performance.now(), step=t=>{ if(!n.isConnected) return; const p=Math.min(1,(t-t0)/700); n.nodeValue=String(Math.round(to*(1-Math.pow(1-p,3)))); if(p<1) requestAnimationFrame(step); }; n.nodeValue='0'; requestAnimationFrame(step); }
+}
+let scT=0, scY=0, scUp=false;
+function onScroll(){
+  if(scT) return;
+  scT=requestAnimationFrame(()=>{ scT=0; const bar=$('.prog i'), up=$('.totop'), max=root.scrollHeight-innerHeight, y=scrollY, busy=document.body.classList.contains('studying');
+    if(bar) bar.style.transform=`scaleX(${max>innerHeight*.8&&!busy?Math.min(1,y/max).toFixed(4):0})`;
+    if(y<scY-6) scUp=true; else if(y>scY+6) scUp=false; scY=y; /* nút lên đầu trang chỉ hiện khi đang cuộn ngược lên */
+    if(up) up.classList.toggle('on',scUp&&y>innerHeight*1.3&&!busy); });
+}
+addEventListener('scroll',onScroll,{passive:true}); addEventListener('resize',onScroll,{passive:true});
 /* vẽ lại khi tiến độ từ máy khác về, nhưng không cắt ngang việc đang làm */
 function softRender(){ if(view!=='hom-nay'||ses||chon||['exam','per','code','imp'].includes(document.activeElement?.id)) return; render(); }
-function route(){ const [h,arg]=location.hash.slice(1).split('/'); view=VIEWS[h]?h:'hom-nay'; chon=view==='hom-nay'&&arg==='bai-thi'; if(!chon) dr=null; rd=view==='bai-doc'&&byB[arg]?arg:null; pv=view==='viet-lai-cau'&&(arg==='luyen'||MK[arg])?arg:null; nav(); render(true); }
+function route(){ const [h,arg,sub]=location.hash.slice(1).split('/'); view=VIEWS[h]?h:'hom-nay'; chon=view==='hom-nay'&&arg==='bai-thi'; if(!chon) dr=null; rd=view==='bai-doc'&&byB[arg]?arg:null; pv=view==='viet-lai-cau'&&(arg==='luyen'||MK[arg])?arg:null; nav(); render(true); if(view==='hom-nay'&&!ses&&!chon) numUp(); if(rd&&sub==='bai-tap') $('#bai-tap')?.scrollIntoView({block:'start'}); }
 /* sau khi trả lời: cuộn vừa đủ để thấy lời giải và nút bấm tiếp */
 function seen(){
   $('#go')?.focus({preventScroll:true}); const bar=$('.acts'), mine=$('#mine'), why=$('.why'); if(!bar||!why) return;
@@ -878,6 +990,13 @@ function change(fn){ fn(); P.set.ts=now(); touch('s','set'); render(); }
 const xc = () => view==='hom-nay'?ses?.cur:pa, xid = () => view==='hom-nay'?ses.steps[ses.i].id:pa.id;
 function xepDone(ok){ const c=xc(); if(!c||c.res) return; c.res=ok?'ok':'no'; if(view==='hom-nay') settle(ok); else { grade('c',pa.id,ok); say(ok?'Đúng':'Chưa đúng'); } render(); seen(); }
 const DO={
+  bt:b=>{ const l=b.dataset.l, g=+b.dataset.g, ii=+b.dataset.i, a=+b.dataset.a, G=TAP[l]?.[g]; if(!G||!G.i[ii]) return; const r=btG(l,g); if(r[3][ii]!=='-') return;
+    const ok=a===btA(G,G.i[ii]), d=dayKey(); if(!r[1]){ r[5]=r[4]===d?0:1; r[4]=d; }
+    r[3]=r[3].slice(0,ii)+a.toString(36)+r[3].slice(ii+1); r[2]=d; btSave(l,g,r); if(r[5]) credit(ok); btPaint(l,g,ii); say(ok?'Đúng':'Chưa đúng'); },
+  btagain:b=>{ const l=b.dataset.l, g=+b.dataset.g, G=TAP[l]?.[g]; if(!G) return; const r=btG(l,g); btSave(l,g,[0,0,r[2],'-'.repeat(G.i.length),r[4],0]); btPaint(l,g,-1); $('#bt-'+l+'-'+g)?.scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'}); },
+  bto:b=>{ const l=b.dataset.l, i=+b.dataset.i; if(!byB[l]||!byB[l].q[i]) return; const s=btO(l), v=b.dataset.a==='1'?'1':'0'; btSave(l,'o',s.slice(0,i)+v+s.slice(i+1)); if(s[i]==='-'){ const d=[...dayLog()]; d[1]++; P.days[dayKey()]=d; touch('s','d/'+dayKey()); }
+    const box=$('#qa-'+l+'-'+i); if(box){ box.classList.toggle('ok',v==='1'); box.classList.toggle('no',v==='0'); box.querySelectorAll('.self button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.a===v)); } },
+  totop:()=>{ scrollTo({top:0,behavior:calm.matches?'auto':'smooth'}); main.focus({preventScroll:true}); },
   say:b=>speak(b.dataset.t),
   daily:()=>daily(), more:()=>daily(10), lesson:b=>lessonRun(b.dataset.l),
   cards:b=>drill('card',b.dataset.l?ofL[b.dataset.l]:exW(),'Lượt thẻ nhớ'), typing:b=>drill('type',b.dataset.l?ofL[b.dataset.l]:exW(),'Lượt gõ từ'),
@@ -976,7 +1095,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden){ saveLoca
 
 /* ---------- khởi động ---------- */
 async function load(){
-  try{ const get=u=>fetch(u).then(r=>{ if(!r.ok) throw r; return r.json(); }); [W,C,MAU,H,B]=await Promise.all([get('words.json'),get('cau.json'),get('mau.json'),get('hinh.json').then(x=>x&&x.w&&x.k>0&&Array.isArray(x.go)?x:H,()=>H),get('bai.json').then(x=>Array.isArray(x)?x.filter(b=>b&&typeof b.l==='string'&&Array.isArray(b.s)&&Array.isArray(b.y)&&Array.isArray(b.q)):[],()=>[])]); }
+  try{ const get=u=>fetch(u).then(r=>{ if(!r.ok) throw r; return r.json(); }); [W,C,MAU,H,B,TAP]=await Promise.all([get('words.json'),get('cau.json'),get('mau.json'),get('hinh.json').then(x=>x&&x.w&&x.k>0&&Array.isArray(x.go)?x:H,()=>H),get('bai.json').then(x=>Array.isArray(x)?x.filter(b=>b&&typeof b.l==='string'&&Array.isArray(b.s)&&Array.isArray(b.y)&&Array.isArray(b.q)):[],()=>[]),get('tap.json').then(tapOk,()=>({}))]); }
   catch{ main.innerHTML='<div class="boot"><p>Chưa tải được bộ từ. Kiểm tra mạng rồi thử lại.</p><p style="padding-top:16px"><button type="button" class="btn main" id="retry">Thử lại</button></p></div>'; $('#retry').onclick=()=>{ main.innerHTML='<p class="boot">Đang mở bộ từ…</p>'; load().then(ok=>ok&&boot()); }; return false; }
   index(); return true;
 }

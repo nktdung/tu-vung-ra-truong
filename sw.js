@@ -1,6 +1,6 @@
 /* Cho trang mở được khi mất mạng: luôn lấy bản mới trước, không có mạng thì dùng bản đã lưu. */
-const TEN='tvrt-v7';
-const CO_BAN=['./','index.html','app.js','github.js','tai-khoan.js','firebase-config.js','firebase.js','bai.json','cau.json','hinh.json','mau.json','words.json','manifest.webmanifest','icon-192.png'];
+const TEN='tvrt-v8';
+const CO_BAN=['./','index.html','app.js','github.js','tai-khoan.js','firebase-config.js','firebase.js','bai.json','cau.json','hinh.json','mau.json','tap.json','words.json','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{ self.skipWaiting(); e.waitUntil(caches.open(TEN).then(c=>c.addAll(CO_BAN))); });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   // tên miền github.io dùng chung với các trang khác, nên chỉ xóa bộ nhớ đệm của trang này

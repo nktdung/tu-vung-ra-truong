@@ -233,6 +233,66 @@ a.rrow:hover{border-color:var(--blue);background:var(--bluebg)}
 .qa .in ul.al{list-style:none;margin:0;font-weight:700;display:grid;gap:8px}
 .qa .in ul.al.chips{display:flex;flex-wrap:wrap;gap:4px 20px}
 .pn{justify-content:space-between;padding-top:6px}
+/* bài tập trong sách */
+.btsec{gap:10px!important}
+.bt{background:var(--sheet);border:1px solid var(--line);border-radius:18px;padding:0 18px}
+.bt>summary{display:flex;gap:12px;align-items:center;min-height:64px;padding:10px 0;cursor:pointer}
+.bt>summary>span:first-child{flex:1;display:grid;gap:1px;min-width:0}
+.bt>summary b{font:600 17px/1.35 var(--book)}
+.bt>summary small{font-size:14px;color:var(--soft)}
+.bts{font:700 13.5px/1 var(--ui);padding:7px 11px;border-radius:999px;background:var(--tint);color:var(--soft);white-space:nowrap}
+.bts.part{background:var(--pale);color:var(--ink)}
+.bts.done{background:var(--bluebg);color:var(--blue)}
+.bts.full{background:var(--blue);color:var(--onmain)}
+.bt[open]>summary{border-bottom:1px solid var(--line)}
+.bt .in{padding:14px 0 20px;display:grid;gap:14px}
+.bt[open] .in{animation:up .25s ease-out}
+.bt ol{margin:0;padding:0;list-style:none;display:grid;gap:24px;counter-reset:q}
+.bt li{display:grid;gap:10px;counter-increment:q}
+.btq{font-size:17.5px;line-height:1.55}
+.btq::before{content:counter(q) ". ";font:700 15px var(--ui);color:var(--soft)}
+.bt li.ok .btq::before{color:var(--blue)}
+.bt li.no .btq::before{color:var(--red)}
+.bt .gap{display:inline-block;width:3.4em;border-bottom:2px solid var(--soft);translate:0 2px}
+.bt .fill{background:var(--bluebg);color:var(--blue);padding:.05em .3em;border-radius:5px}
+.bt .opt{min-height:50px;font-size:16.5px}
+.bt .opt.good,.btc .good{animation:pop .28s ease-out}
+.bt .opt.bad,.btc .bad{animation:shake .3s ease-out}
+.btc{display:flex;flex-wrap:wrap;gap:8px}
+.btc button{min-height:44px;min-width:58px;padding:8px 16px;border:1.5px solid var(--line);border-radius:12px;background:var(--sheet);font-weight:600;cursor:pointer;box-shadow:0 2px 0 var(--line)}
+.btc.en button{font-size:16.5px}
+.btc button:hover:not(:disabled){border-color:var(--blue);background:var(--bluebg)}
+.btc button:active:not(:disabled){translate:0 2px;box-shadow:none}
+.btc button:disabled{cursor:default;color:var(--ink)}
+.btc .dim{color:var(--soft);border-color:transparent;background:var(--bg);box-shadow:none}
+.btc .good{border-color:var(--blue);background:var(--bluebg);color:var(--blue);box-shadow:0 2px 0 var(--blue)}
+.btc .bad{border-color:var(--red);background:var(--redbg);color:var(--red);box-shadow:0 2px 0 var(--red);text-decoration:line-through}
+.btr{font-size:15px;line-height:1.5;font-weight:700}
+.btr.good{color:var(--blue)}
+.btr.bad{color:var(--red)}
+.btr span{color:var(--soft);font-weight:400}
+.bte{display:grid;gap:10px;justify-items:start;font-size:16px}
+.bte:empty{display:none}
+.qa.ok>summary>span::before{content:"✓ ";color:var(--blue);font-weight:800}
+.qa.no>summary>span::before{content:"↻ ";color:var(--red);font-weight:800}
+.self{padding-top:6px}
+.self button[aria-pressed=true]{border-color:var(--blue);background:var(--bluebg);color:var(--blue);box-shadow:0 3px 0 var(--blue)}
+.self button[data-a="0"][aria-pressed=true]{border-color:var(--red);background:var(--redbg);color:var(--red);box-shadow:0 3px 0 var(--red)}
+.btcard{display:grid;gap:10px}
+.btcard header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.btcard .row{align-items:center}
+#xep-hang:empty{display:none}
+@keyframes pop{50%{scale:1.035}}
+@keyframes shake{25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
+/* hiệu ứng cuộn */
+.rv{opacity:0;translate:0 18px}
+.rv.in{opacity:1;translate:none;transition:opacity .5s cubic-bezier(.2,.7,.2,1) var(--rd,0ms),translate .5s cubic-bezier(.2,.7,.2,1) var(--rd,0ms)}
+.prog{position:fixed;inset:0 0 auto;height:3px;z-index:9;pointer-events:none}
+.prog i{display:block;height:100%;background:var(--hl);transform:scaleX(0);transform-origin:0 50%;will-change:transform}
+.totop{position:fixed;right:max(18px,calc(50% - 600px));bottom:24px;z-index:4;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--sheet);color:var(--ink);box-shadow:0 6px 18px rgb(0 0 0/.16);cursor:pointer;display:grid;place-items:center;opacity:0;visibility:hidden;translate:0 12px;transition:opacity .25s,translate .25s,visibility .25s}
+.totop.on{opacity:1;visibility:visible;translate:none}
+.totop:hover{border-color:var(--blue);color:var(--blue)}
+@media print{.rv{opacity:1;translate:none}.prog,.totop{display:none}}
 
 /* buổi học */
 .study{max-width:780px;margin-inline:auto;padding:18px 24px 0}
@@ -524,6 +584,9 @@ td b{font-variant-numeric:tabular-nums}
   .top{visibility:hidden;overflow:hidden}
   claude-header{padding-inline:16px;min-height:54px}
   th,td{font-size:14px;padding-inline-end:8px}
+  .totop{right:14px;bottom:calc(76px + env(safe-area-inset-bottom));width:44px;height:44px}
+  .bt{padding:0 14px}
+  .btq{font-size:17px}
   .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:fixed;inset:auto 0 0;background:var(--sheet);border-top:1px solid var(--line);z-index:5;padding:0 2px env(safe-area-inset-bottom)}
   .tabs a{display:grid;justify-items:center;gap:1px;padding:7px 0 7px;min-height:58px;font-size:13px;line-height:1.3;text-decoration:none;color:var(--soft);white-space:nowrap;letter-spacing:-.02em;font-weight:500}
   .tabs a svg{padding:3px 11px;width:46px;height:30px;border-radius:15px}
@@ -617,6 +680,8 @@ td b{font-variant-numeric:tabular-nums}
 </claude-header>
 <main id="main" tabindex="-1"><p class="boot">Đang mở bộ từ…</p></main>
 <nav class="tabs" aria-label="Các mục"></nav>
+<div class="prog" aria-hidden="true"><i></i></div>
+<button type="button" class="totop" data-do="totop" aria-label="Lên đầu trang"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <div id="live" class="sr" aria-live="polite"></div>
 <script src="firebase-config.js"></script>
 <script src="github.js"></script>
