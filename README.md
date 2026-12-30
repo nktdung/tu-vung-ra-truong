@@ -3,7 +3,7 @@
 Trang học từ vựng và viết lại câu để ôn thi tiếng Anh ra trường: https://nktdung.github.io/tu-vung-ra-truong/
 
 - Chạy ngay trong trình duyệt, không cần đăng nhập. Đã mở một lần thì lần sau mất mạng vẫn học được.
-- Tiến độ lưu trong trình duyệt của từng máy. Muốn chuyển máy: tab **Hôm nay**, kéo xuống cuối, mở **Sao lưu tiến độ, chuyển sang máy khác**, xuất file ở máy cũ rồi nhập ở máy mới.
+- Không đăng nhập thì tiến độ lưu trong trình duyệt của từng máy; đăng nhập thì tự đồng bộ giữa các máy (cần điền `firebase-config.js`). Muốn chuyển máy: tab **Hôm nay**, kéo xuống cuối, mở **Sao lưu tiến độ, chuyển sang máy khác**, xuất file ở máy cũ rồi nhập ở máy mới.
 
 | File | Nội dung |
 |---|---|
@@ -11,6 +11,8 @@ Trang học từ vựng và viết lại câu để ôn thi tiếng Anh ra trư�
 | `words.json` | từ vựng |
 | `cau.json` | câu viết lại |
 | `bai.json` | tóm tắt và đáp án từng bài |
-| `sw.js`, `github.js`, `manifest.webmanifest` | mở khi mất mạng, thêm ra màn hình chính |
+| `github.js`, `firebase.js`, `firebase-config.js` | đăng nhập và đồng bộ tiến độ |
+| `firestore.rules` | quy tắc bảo mật, dán vào Firebase |
+| `sw.js`, `manifest.webmanifest` | mở khi mất mạng, thêm ra màn hình chính |
 
 Đừng đổi `id` của từ và câu: tiến độ đã lưu dựa vào `id`.

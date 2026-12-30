@@ -140,11 +140,12 @@ const DOC={w:'words',c:'paras',s:'state'};
 let localTimer=0;
 /* daDoc: chưa đọc bản lưu trong trình duyệt thì không được ghi, kẻo đóng trang lúc đang tải sẽ ghi đè bằng bản trống.
    gopTab: khi kho của Claude không đồng bộ giúp, gộp bản đang lưu (có thể do tab khác vừa ghi) trước khi ghi, mục nào mới hơn thì giữ. */
+const TK=window.TVRT||{duoi:''};
 let daDoc=false;
-function gopTab(){ if(!daDoc||net.state==='on') return; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o&&typeof o==='object'){ merge('w',{items:o.w}); merge('c',{items:o.c}); merge('s',{set:o.set,days:o.days,exams:o.exams}); } }catch{} }
-function saveLocal(){ clearTimeout(localTimer); localTimer=0; if(!daDoc) return; gopTab(); try{ localStorage.setItem('tvrt.v1',JSON.stringify(P)); }catch{} }
-function loadLocal(){ daDoc=true; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o){ P={...P,...o,set:o.set&&o.set.ts?{...P.set,...o.set}:P.set}; } /* cài đặt chưa từng chỉnh thì theo lịch mặc định */ }catch{} }
-function touch(k,id){ net.dirty[k].add(id); if(!localTimer) localTimer=setTimeout(saveLocal,400); later(1800); }
+function gopTab(){ if(!daDoc||net.state==='on') return; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1'+TK.duoi)||'null'); if(o&&typeof o==='object'){ merge('w',{items:o.w}); merge('c',{items:o.c}); merge('s',{set:o.set,days:o.days,exams:o.exams}); } }catch{} }
+function saveLocal(){ clearTimeout(localTimer); localTimer=0; if(!daDoc||TK.dong) return; gopTab(); try{ localStorage.setItem('tvrt.v1'+TK.duoi,JSON.stringify(P)); }catch{} }
+function loadLocal(){ daDoc=true; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1'+TK.duoi)||'null'); if(o){ P={...P,...o,set:o.set&&o.set.ts?{...P.set,...o.set}:P.set}; } /* cài đặt chưa từng chỉnh thì theo lịch mặc định */ }catch{} }
+function touch(k,id){ net.dirty[k].add(id); if(!localTimer) localTimer=setTimeout(saveLocal,400); later(TK.cham||1800); }
 function later(ms){ if(!net.timer) net.timer=setTimeout(()=>{ net.timer=0; flush(); },ms); }
 function body(k,ids){
   if(k!=='s') return {items:Object.fromEntries(ids.filter(i=>P[k][i]).map(i=>[i,P[k][i]]))};
@@ -190,9 +191,9 @@ function merge(k,data){
 async function connect(){
   const use=window.claude?.use;
   const wait=setTimeout(()=>{ if(net.state==='wait') setNet('slow'); },10000);
-  if(!use){ clearTimeout(wait); return setNet('local'); }
+  if(!use&&!TK.uid){ clearTimeout(wait); return setNet('local'); }
   let db=null, uid=null;
-  try{ const [d,u]=await Promise.all([use.call(window.claude,'db'),use.call(window.claude,'user')]); db=d; uid=u?await u.id():null; }catch{}
+  try{ if(TK.uid){ db=await TK.db(); uid=TK.uid; } else { const [d,u]=await Promise.all([use.call(window.claude,'db'),use.call(window.claude,'user')]); db=d; uid=u?await u.id():null; } }catch{}
   if(!db||!uid){ clearTimeout(wait); return setNet('local'); }
   for(const k in DOC){
     const ref=net.ref[k]=db.doc('data/users/'+uid+'/'+DOC[k]);
@@ -208,7 +209,7 @@ async function connect(){
   }
 }
 const blank = () => !Object.keys(P.w).length&&!Object.keys(P.c).length;
-const saveNote = () => ({
+const saveNote = () => TK.note?TK.note(net.state):({
   wait:'Đang tải tiến độ đã lưu.', slow:'Chưa kết nối được nơi lưu tiến độ. Bạn cứ học, kết quả đang giữ trên máy này và sẽ được gửi khi có kết nối.',
   on:'Tiến độ được lưu riêng cho tài khoản Claude của bạn, mở trên máy khác vẫn học tiếp được.',
   local:'Tiến độ lưu trong trình duyệt của máy này. Muốn học tiếp trên máy khác, hoặc mang tiến độ từ trang trên Claude sang, dùng mục Sao lưu tiến độ ngay bên dưới.',
@@ -517,7 +518,7 @@ function vPara(){
 
 /* ---------- thi thử ---------- */
 let setup={l:'six',syn:20,cau:10,how:'pick',mins:30}, tick=0;
-const saveExam = () => { try{ ex&&!ex.done?localStorage.setItem('tvrt.exam',JSON.stringify(ex)):localStorage.removeItem('tvrt.exam'); }catch{} };
+const saveExam = () => { if(!TK.dong) try{ ex&&!ex.done?localStorage.setItem('tvrt.exam'+TK.duoi,JSON.stringify(ex)):localStorage.removeItem('tvrt.exam'+TK.duoi); }catch{} };
 function makeExam(){
   const ws=W.filter(w=>setup.l==='six'?w.t<3:setup.l==='all'||w.l===setup.l), cs=C.filter(c=>setup.l==='six'?STAR.includes(c.l):setup.l==='all'||c.l===setup.l);
   // từ trọng tâm có khả năng ra đề cao hơn
@@ -756,7 +757,7 @@ function boot(){
   const ok=id=>byW[id]||byC[id];
   if(kept.pa) pa=kept.pa; if(kept.wl) wl=kept.wl; if(kept.setup) setup=kept.setup;
   if(kept.ses&&kept.ses.steps.every(s=>ok(s.id))) ses=kept.ses;
-  ex=kept.ex||null; if(!ex) try{ ex=JSON.parse(localStorage.getItem('tvrt.exam')||'null'); }catch{}
+  ex=kept.ex||null; if(!ex) try{ ex=JSON.parse(localStorage.getItem('tvrt.exam'+TK.duoi)||'null'); }catch{}
   if(ex&&!ex.qs.every(q=>ok(q.id))) ex=null;
   loadLocal(); light(); route(); connect();
   if(ex&&!ex.done&&ex.end&&Date.now()>=ex.end){ hand(); }
