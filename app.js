@@ -138,8 +138,10 @@ const STATUS = id => { const b=box('w',id); return b>=4?['Đã thuộc','k']:b?[
 const net={state:'wait',ref:{},ready:{},has:{},dirty:{w:new Set(),c:new Set(),s:new Set()},busy:false,timer:0,tries:0};
 const DOC={w:'words',c:'paras',s:'state'};
 let localTimer=0;
+/* daDoc: chưa đọc bản lưu trong trình duyệt thì không được ghi, kẻo đóng trang lúc đang tải sẽ ghi đè bằng bản trống.
+   gopTab: khi kho của Claude không đồng bộ giúp, gộp bản đang lưu (có thể do tab khác vừa ghi) trước khi ghi, mục nào mới hơn thì giữ. */
 let daDoc=false;
-function gopTab(){ if(!daDoc||net.state!=='local') return; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o){ merge('w',{items:o.w}); merge('c',{items:o.c}); merge('s',{set:o.set,days:o.days,exams:o.exams}); } }catch{} }
+function gopTab(){ if(!daDoc||net.state==='on') return; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o&&typeof o==='object'){ merge('w',{items:o.w}); merge('c',{items:o.c}); merge('s',{set:o.set,days:o.days,exams:o.exams}); } }catch{} }
 function saveLocal(){ clearTimeout(localTimer); localTimer=0; if(!daDoc) return; gopTab(); try{ localStorage.setItem('tvrt.v1',JSON.stringify(P)); }catch{} }
 function loadLocal(){ daDoc=true; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o){ P={...P,...o,set:o.set&&o.set.ts?{...P.set,...o.set}:P.set}; } /* cài đặt chưa từng chỉnh thì theo lịch mặc định */ }catch{} }
 function touch(k,id){ net.dirty[k].add(id); if(!localTimer) localTimer=setTimeout(saveLocal,400); later(1800); }
