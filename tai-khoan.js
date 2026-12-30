@@ -41,7 +41,7 @@ T.sanSang=async(f,u)=>{
   doc(); f.moiLai().then(doc,()=>{});
   try{ const s=await f.doc(uid,'nhom'), ds=s.exists()&&Array.isArray(s.data().ds)?s.data().ds:[]; an=ds.includes('AN'); if(!an&&!ds.includes(BANG)) await f.hien(BANG,uid,dong()); }catch(e){ biChan=e?.code==='permission-denied'; }
   veThe(); if(hop.open&&!ban&&['tk','hang'].includes(man)) mo_(man);
-  gui(); setInterval(()=>{ if(!document.hidden) gui(); },60000);
+  gui(); guiBao(); setInterval(()=>{ if(!document.hidden) gui(); },60000);
 };
 async function gui(){ // đưa điểm của mình lên bảng, chỉ khi có thay đổi
   if(!F||an||biChan||T.dong||T.hetPhien) return; const d=dong(), k=JSON.stringify(d); if(k===daGui) return; daGui=k;
@@ -62,13 +62,42 @@ function xep(){
 }
 T.roiHet=(f,u)=>f.boNguoi(BANG,u);
 
+/* ---------- báo sai: app.js gọi T.baoSai({k,id,l,cau,dapAn,chon}) ---------- */
+const LY=[['dapan','Đáp án sai'],['nhieu','Có hơn một đáp án đúng'],['nghia','Nghĩa hoặc giải thích chưa đúng'],['chu','Câu bị lỗi chữ'],['khac','Lỗi khác']];
+const cat=x=>[...String(Array.isArray(x)?x.join(' / '):x??'')].slice(0,240).join('');
+const cho=v=>{ try{ if(v) localStorage.setItem('tvrt.bao',JSON.stringify(v.slice(-100))); else return JSON.parse(localStorage.getItem('tvrt.bao')||'[]'); }catch{ return []; } };
+let bc=null, dsBao=null;   // bc: báo cáo đang viết; dsBao: danh sách, chỉ tài khoản chủ web đọc được
+T.baoSai=x=>new Promise(xong=>{ const ma=String(x.k||'x').replace(/[^a-z]/g,'').slice(0,3)+'_'+String(x.id).replace(/[^A-Za-z0-9_.:-]/g,'-').slice(0,80);
+  bc={d:{ma,cau:cat(x.cau),dapan:cat(x.dapAn),chon:cat(x.chon)},xong,gui:0}; mo_('bao'); });
+let dangGui=false;
+async function guiBao(){ // gửi các báo cáo còn giữ trên máy; gửi được cái nào thì bỏ cái đó
+  if(!F||!uid||T.hetPhien||dangGui) return; dangGui=true;
+  try{ for(const d of cho()){ try{ await F.bao(uid,d); }catch(e){ if(e?.code!=='invalid-argument') break; } cho(cho().filter(x=>x.ma!==d.ma||x.noi!==d.noi||x.ly!==d.ly)); } }finally{ dangGui=false; } }
+async function xemBao(){ if(!F||boNho('tvrt.kochu')===uid) return; try{ dsBao=(await F.dsBao()).sort((a,b)=>b.luc-a.luc); }catch(e){ if(e?.code==='permission-denied') boNho('tvrt.kochu',uid); } }
+const chuBao=x=>`[${x.ma}] ${LY.find(y=>y[0]===x.ly)?.[1]||x.ly}${x.noi?': '+x.noi:''}\n  Câu: ${x.cau}\n  Đáp án đang ghi: ${x.dapan}${x.chon?'\n  Người học chọn: '+x.chon:''}`;
+
+/* ---------- nhắc học mỗi ngày qua lịch điện thoại ---------- */
+const GIO=[...Array(37)].map((_,i)=>String(5+(i>>1)).padStart(2,'0')+':'+(i%2?'30':'00'));   // 05:00 tới 23:00, khớp các file nhac/*.ics
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1), ADR=/Android/.test(navigator.userAgent);
+let nhac=(()=>{ const g=(()=>{ try{ return localStorage.getItem('tvrt.nhac'); }catch{} })(); return GIO.includes(g)?g:'20:00'; })();
+function linkGoogle(){
+  const p=n=>String(n).padStart(2,'0'), f=d=>d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'T'+p(d.getHours())+p(d.getMinutes())+'00', a=new Date(), [h,m]=nhac.split(':').map(Number); a.setHours(h,m,0,0); if(a<=Date.now()) a.setDate(a.getDate()+1);
+  const s=T.doc(T.khoa)?.set, thi=/^\d{4}-\d\d-\d\d$/.test(s?.exam||'')?new Date(s.exam+'T23:59:59'):new Date('2027-06-30T23:59:59'), het=thi>a?thi.toISOString().replace(/[-:]|\.\d+/g,''):'';
+  return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:'Học tiếng Anh ra trường',details:'Mở trang học: '+location.origin+location.pathname,dates:f(a)+'/'+f(new Date(+a+12e5)),ctz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Ho_Chi_Minh',recur:'RRULE:FREQ=DAILY'+(het?';UNTIL='+het:'')}); }
+function veNhac(){
+  const o=document.querySelector('#nhac-hoc'); if(!o) return; const ics='nhac/'+nhac.replace(':','')+'.ics', g=linkGoogle(), moi=navigator.standalone?' target="_blank" rel="noopener"':'';
+  const h=`<h3>Nhắc học mỗi ngày</h3><div class="tknhac"><label><span class="sr">Giờ nhắc</span><select data-nhac aria-label="Giờ nhắc học">${GIO.map(x=>`<option${x===nhac?' selected':''}>${x}</option>`).join('')}</select></label>${IOS?`<a class="btn small" href="${ics}"${moi}>Thêm vào Lịch</a>`:`<a class="btn small" href="${esc(g)}" target="_blank" rel="noopener">Thêm vào Google Lịch</a>`}</div>
+    <p class="tkmo">${IOS?'Bấm rồi chọn thêm sự kiện vào Lịch. iPhone sẽ báo đúng giờ này mỗi ngày tới hết 30/6/2027.':'Trong Google Lịch, xem mục lặp lại đã là hằng ngày chưa rồi bấm Lưu. Điện thoại dùng cùng tài khoản Google sẽ báo theo lịch này.'} Muốn đổi giờ thì xóa lịch cũ rồi thêm lại.${ADR?'':IOS?` <a class="link" href="${esc(g)}" target="_blank" rel="noopener">Dùng Google Lịch</a>`:` <a class="link" href="${ics}" download="nhac-hoc.ics">Tải file lịch cho iPhone, Outlook</a>`}</p>`;
+  if(o.dataset.h!==h){ o.dataset.h=h; o.innerHTML=h; } }
+document.addEventListener('change',e=>{ if(e.target.matches?.('[data-nhac]')&&GIO.includes(e.target.value)){ e.stopPropagation(); nhac=e.target.value; try{ localStorage.setItem('tvrt.nhac',nhac); }catch{} veNhac(); document.querySelector('[data-nhac]')?.focus(); } },true);
+
 /* ---------- câu chữ báo lỗi ---------- */
 const LOI={'auth/invalid-credential':'Email hoặc mật khẩu chưa đúng. Nếu chưa có tài khoản, bấm Tạo tài khoản.','auth/wrong-password':'Mật khẩu chưa đúng.','auth/user-not-found':'Email này chưa có tài khoản. Bấm Tạo tài khoản.',
   'auth/email-already-in-use':'Email này đã có tài khoản. Hãy đăng nhập, hoặc dùng nút Google nếu trước đó bạn vào bằng Google.','auth/weak-password':'Mật khẩu cần ít nhất 6 ký tự.','auth/invalid-email':'Email chưa đúng, bạn xem lại nhé.','auth/missing-password':'Bạn chưa nhập mật khẩu.',
   'auth/too-many-requests':'Bạn thử sai nhiều lần quá. Đợi ít phút rồi thử lại.','auth/network-request-failed':'Không có mạng. Kiểm tra kết nối rồi thử lại.','auth/user-disabled':'Tài khoản này đã bị khóa.',
   'auth/popup-blocked':'Trình duyệt chặn cửa sổ Google. Cho phép cửa sổ bật lên, hoặc đăng nhập bằng email và mật khẩu.','auth/popup-closed-by-user':'','auth/cancelled-popup-request':'',
   'auth/operation-not-supported-in-this-environment':'Trình duyệt này không mở được Google. Hãy dùng email và mật khẩu.','auth/unauthorized-domain':'Địa chỉ trang này chưa được cho phép trong Firebase.','auth/operation-not-allowed':'Cách đăng nhập này chưa được bật trong Firebase.',
-  'auth/requires-recent-login':'Để an toàn, bạn đăng xuất, đăng nhập lại rồi xóa tài khoản ngay sau đó.','permission-denied':'Kho dữ liệu từ chối. Phần này chưa được bật đúng trong Firebase.',
+  'auth/requires-recent-login':'Để an toàn, bạn đăng xuất, đăng nhập lại rồi xóa tài khoản ngay sau đó.','thieu-ly':'Chọn một lý do trước đã.','thieu-noi':'Viết vài chữ để mình biết sai chỗ nào.','permission-denied':'Kho dữ liệu từ chối. Phần này chưa được bật đúng trong Firebase.',
   'thieu-ten':'Nhập tên của bạn trước đã.'};
 const loiGi=e=>e?.code in LOI?LOI[e.code]:'Chưa làm được. Kiểm tra mạng rồi thử lại.';
 
@@ -99,6 +128,10 @@ const css=document.createElement('style'); css.textContent=`
 .tkbuc .bac{width:100%;border-radius:12px 12px 0 0;background:var(--tint);display:grid;align-content:center;font-weight:700;line-height:1.2}.tkbuc .bac small{font-weight:500;font-size:12px}.tkbuc .n1 .bac{height:92px;background:var(--hl);color:#10241d;font-size:24px}.tkbuc .n2 .bac{height:68px;font-size:20px}.tkbuc .n3 .bac{height:56px;font-size:18px}
 .tkbang{list-style:none;margin:0 0 14px;padding:0}.tkbang li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 10px;border-radius:14px}.tkbang li.toi{background:var(--bluebg)}.tkbang .h{width:24px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}.tkbang .t{flex:1}.tkbang .t b{display:block;font-size:15px;line-height:1.3;overflow-wrap:anywhere}.tkbang small{color:var(--soft);font-size:13px}.tkbang .d{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .tkhinh{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;margin:6px 0 16px;padding:0;border:0}.tkhinh label{position:relative;display:grid;place-items:center;min-height:56px;border-radius:14px;cursor:pointer}.tkhinh input{position:absolute;opacity:0}.tkhinh label:has(:checked){background:var(--bluebg);outline:2px solid var(--blue)}.tkhinh label:has(:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.tkcau{padding:12px 14px;border-radius:14px;background:var(--tint);font-size:15px;line-height:1.5;overflow-wrap:anywhere}.tkcau small{display:block;color:var(--soft);font-size:13px}
+.tkly{border:0;margin:0 0 12px;padding:0}.tkly label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;cursor:pointer}.tkly input{width:20px;height:20px;flex:none;accent-color:var(--blue)}.tkhop textarea{display:block;width:100%;margin-top:4px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--ui);resize:vertical}
+.tkbc{border-top:1px solid var(--line);padding:14px 0}.tkbc p{margin:0 0 6px;font-size:15px;overflow-wrap:anywhere}
+#nhac-hoc:not(:empty){margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}#nhac-hoc h3{font-size:16px;margin:0 0 10px}.tknhac{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.tknhac select{min-height:44px}#nhac-hoc p{margin:0}
 .tkthe{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.tkthe h2{flex:1 1 200px;margin:0}.tkthe ol{flex:1 1 100%;margin-bottom:0}.tkthe p{flex:1 1 240px;margin:0}`;
 document.head.append(css);
 
@@ -133,6 +166,7 @@ const MAN={
   tk:()=>{ const h=hocDuoc(); return `<div class="tkai">${hinh(anh,tenHien(),'to')}<div><b>${esc(tenHien())}</b><small>${esc(ai.email)}</small><button type="button" class="tklink" data-tk="sua">Đổi tên và hình</button></div></div>${BAO()}
     <div class="tkso"><div><b>${h.chuoi}</b><span>ngày liền</span></div><div><b>${h.thuoc}</b><span>từ đã thuộc</span></div><div><b>${h.tong}</b><span>câu đúng</span></div></div>
     <div class="tkmuc"><label class="tktat"><input type="checkbox" data-hien${an?'':' checked'}${D()}><span>Hiện tôi trên bảng xếp hạng<small>Mọi người thấy tên, hình và số câu đúng, không thấy email.</small></span></label><button type="button" class="btn" data-tk="cup">Xem bảng xếp hạng</button></div>
+    ${dsBao?`<div class="tkmuc"><button type="button" class="btn" data-tk="dsbao">Báo sai từ người học (${dsBao.length})</button></div>`:''}
     <div class="tkmuc" style="padding-bottom:0"><p class="tkmo">Tiến độ tự đồng bộ với tài khoản này. Đăng nhập ở máy khác là học tiếp được.</p><button type="button" class="btn" data-tk="ra"${D()}>${ban?'Đang lưu…':'Đăng xuất'}</button>
     <div class="tkchan">${hoi==='xoa'?`<p class="tkmo" style="margin:8px 0 0">Xóa hẳn tài khoản và toàn bộ tiến độ học? Không lấy lại được.</p><button type="button" class="tklink xoa" data-tk="xoathat"${D()}>Xóa hẳn</button><button type="button" class="tklink" data-tk="thoi">Giữ lại</button>`:`${matKhau?'<button type="button" class="tklink" data-tk="doimk">Đổi mật khẩu</button>':''}<button type="button" class="tklink xoa" data-tk="xoa">Xóa tài khoản</button>`}</div></div>`; },
   sua:()=>`${VE}<h2>Tên và hình</h2>${BAO()}<form data-f="sua">${oTen()}<fieldset class="tkhinh"><legend class="tkmo" style="padding:0;margin-bottom:6px">Hình đại diện</legend>${[...(anhGG?[anhGG]:[]),'',...HINH.map(x=>'e:'+x)].map(a=>`<label>${hinh(a,tenHien(),'vua')}<input type="radio" name="anh" value="${esc(a)}"${a===anh?' checked':''} aria-label="${a===anhGG&&a?'Ảnh Google':a?'Hình '+a.slice(2):'Chữ cái đầu tên'}"></label>`).join('')}</fieldset><button class="btn main"${D()}>${ban?'Đang lưu…':'Lưu'}</button></form>`,
@@ -145,24 +179,32 @@ const MAN={
     ${co?'':`<p>${ky==='tuan'?'Tuần này chưa ai học. Bạn mở hàng đi.':'Chưa có câu nào được tính.'}</p>`}<ol class="tkbang">${l.map(hangLi).join('')}</ol>
     ${ten?'':'<p>Bạn chưa đặt tên nên mọi người chưa biết là ai. <button type="button" class="tklink" data-tk="sua">Đặt tên và hình</button></p>'}
     <p class="tkmo" style="margin:0">Điểm là số câu làm đúng, tuần mới tính lại từ thứ Hai. Bảng cập nhật vài phút một lần.</p>`}`; },
+  bao:()=>bc.gui?`<h2>${bc.gui===1?'Đã gửi, cảm ơn bạn':'Đã ghi lại, cảm ơn bạn'}</h2><p>${bc.gui===1?'Câu này sẽ được xem lại và sửa nếu sai.':uid?'Chưa gửi được lúc này. Báo cáo đang giữ trên máy và tự gửi lại sau.':'Báo cáo đang giữ trên máy này. Bạn đăng nhập thì nó được gửi đi.'}</p><div class="tkhang"><button type="button" class="btn main" data-tk="dong">Học tiếp</button>${uid?'':'<button type="button" class="btn" data-tk="mo">Đăng nhập</button>'}</div>`
+    :`<h2>Báo câu này sai</h2>${BAO()}<p class="tkcau">${esc(bc.d.cau)}${bc.d.dapan?`<small>Đáp án đang ghi: ${esc(bc.d.dapan)}</small>`:''}</p><form data-f="bao"><fieldset class="tkly"><legend class="sr">Sai chỗ nào</legend>${LY.map(([k,t])=>`<label><input type="radio" name="ly" value="${k}">${t}</label>`).join('')}</fieldset>
+    <label class="o">Ghi thêm (không bắt buộc)<textarea name="noi" rows="3" maxlength="240" placeholder="Ví dụ: đáp án B mới đúng, vì…"></textarea></label><button class="btn main"${D()}>${ban?'Đang gửi…':'Gửi báo cáo'}</button></form>`,
+  dsbao:()=>`${VE}<h2>Báo sai từ người học</h2>${BAO()}${dsBao?.length?`<p class="tkmo">Bấm chép rồi dán vào chat với Claude để sửa. Sửa xong thì bấm Xong ở từng câu.</p><button type="button" class="btn main" data-tk="chepbao">Chép tất cả ${dsBao.length} báo cáo</button><div style="margin-top:16px">${dsBao.map(x=>`<div class="tkbc"><p><b>${esc(LY.find(y=>y[0]===x.ly)?.[1]||'')}</b>${x.noi?': '+esc(x.noi):''}</p><p>${esc(x.cau)}</p><p class="tkmo">Đáp án đang ghi: ${esc(x.dapan)}${x.chon?`<br>Người học chọn: ${esc(x.chon)}`:''}</p><p class="tkmo">${esc(x.ma)}, ${new Date(x.luc).toLocaleDateString('vi-VN')} <button type="button" class="tklink" data-tk="xongbao" data-id="${esc(x.id)}" style="min-height:40px"${D()}>Xong</button></p></div>`).join('')}</div>`:'<p>Chưa có báo cáo nào.</p>'}`,
   gop:()=>`<h2>Gộp tiến độ trên máy này?</h2><p>Máy này có ${gopTin.x.may} từ đã học khi chưa đăng nhập, còn tài khoản ${esc(gopTin.x.email)} đã có ${gopTin.x.tk} từ.</p>
     <p class="tkmo">Gộp lại thì từ nào học sau cùng sẽ được giữ. Nếu phần trên máy này là của người khác thì đừng gộp.</p>
     <div class="tkhang"><button type="button" class="btn main" data-tk="gop">Gộp vào tài khoản</button><button type="button" class="btn" data-tk="khonggop">Không gộp</button></div>`};
 T.hoiGop=(x,co,khong)=>{ gopTin={x,co,khong}; man='gop'; veHop(); };
 function veHop(){ const cuon=hop.scrollTop; hop.setAttribute('aria-label',man==='hang'?'Bảng xếp hạng':man==='vao'?'Đăng nhập':'Tài khoản'); hop.innerHTML=(man==='gop'?'':'<button type="button" class="tkdong" data-tk="dong" aria-label="Đóng">×</button>')+MAN[man](); hop.scrollTop=cuon; }
 function mo_(m){ // mở một màn; cần tài khoản mà chưa đăng nhập thì sang màn đăng nhập
-  bao=''; tot=false; hoi=''; if((!uid||T.hetPhien)&&m!=='vao'){ sau=m; m='vao'; } man=m; veHop(); if(!hop.open) hop.showModal(); hop.scrollTop=0;
-  if(m==='vao') T.mo().then(f=>f0=f,()=>{}); else if(m==='hang') chay(async()=>{ await layBang(); veThe(); });
+  bao=''; tot=false; hoi=''; if((!uid||T.hetPhien)&&!['vao','bao'].includes(m)){ sau=m; m='vao'; } man=m; veHop(); if(!hop.open) hop.showModal(); hop.scrollTop=0;
+  if(m==='vao') T.mo().then(f=>f0=f,()=>{}); else if(m==='tk') xemBao().then(()=>{ if(dsBao&&man==='tk'&&hop.open&&!ban) veHop(); }); else if(m==='hang') chay(async()=>{ await layBang(); veThe(); });
 }
-async function chay(viec){ if(ban) return; const o={}; hop.querySelectorAll('input[type=text],input[type=email]').forEach(i=>o[i.name]=i.value); const rad=hop.querySelector('input[type=radio]:checked')?.value; email=o.email?.trim()??email; bao=''; tot=false; ban=true; const p=viec(), m0=man; veHop(); giu();
+async function chay(viec){ if(ban) return; const o={}; hop.querySelectorAll('input[type=text],input[type=email],textarea').forEach(i=>o[i.name]=i.value); const rad=hop.querySelector('input[type=radio]:checked')?.value; email=o.email?.trim()??email; bao=''; tot=false; ban=true; const p=viec(), m0=man; veHop(); giu();
   try{ await p; }catch(e){ bao=e?.code==='permission-denied'&&man==='hang'?'Bảng xếp hạng chưa được bật. Bạn cứ học bình thường, điểm vẫn được tính.':loiGi(e); } ban=false; if(!T.dong){ veHop(); if(man===m0) giu(); }
-  function giu(){ for(const k in o){ const i=hop.querySelector(`input[name="${k}"]`); if(i) i.value=o[k]; } if(rad!==undefined) hop.querySelectorAll('input[type=radio]').forEach(i=>i.checked=i.value===rad); } }
+  function giu(){ for(const k in o){ const i=hop.querySelector(`input[name="${k}"],textarea[name="${k}"]`); if(i) i.value=o[k]; } if(rad!==undefined) hop.querySelectorAll('input[type=radio]').forEach(i=>i.checked=i.value===rad); } }
 let f0=null; // tải sẵn khi mở hộp thoại, để bấm Google là cửa sổ bật lên ngay, không bị chặn
 const FORM={
+  bao:d=>chay(async()=>{ const ly=d.get('ly'), noi=cat(d.get('noi')).trim(); if(!ly) throw {code:'thieu-ly'}; if(ly==='khac'&&!noi) throw {code:'thieu-noi'};
+    const x={...bc.d,ly,noi}; cho([...cho().filter(y=>y.ma!==x.ma),x]); await Promise.race([guiBao(),new Promise(k=>setTimeout(k,6000))]); bc.gui=cho().some(y=>y.ma===x.ma)?2:1; bc.xong(true); }),
   vao:d=>chay(async()=>{ const f=await T.mo(), e=d.get('email').trim(), k=d.get('mk'), t=(d.get('ten')||'').trim().slice(0,30); if(taoMoi&&!t) throw {code:'thieu-ten'}; const r=await (taoMoi?f.tao(e,k):f.vao(e,k)); if(taoMoi) await f.hoSo(t,'').catch(()=>{}); if(sau) boNho('tvrt.sau',sau); await T.vaoXong(f,r.user); }),
   sua:d=>chay(async()=>{ const t=d.get('ten').trim().slice(0,30), a=anhDung(d.get('anh')); if(!t) throw {code:'thieu-ten'}; if(!F) throw {code:'auth/network-request-failed'}; await F.hoSo(t,a); ten=t; anh=a; nho(); ve(); quenBang(); await gui(); man='tk'; })};
 async function doiHien(co){ if(!F) throw {code:'auth/network-request-failed'}; if(co) await F.hien(BANG,uid,dong()); else await F.an(BANG,uid); an=!co; biChan=false; daGui=''; quenBang(); veThe_=0; if(co&&man==='hang') await layBang(); veThe(); }
 const LAM={
+  dsbao:()=>mo_('dsbao'), xongbao:b=>chay(async()=>{ await F.xoaBao(b.dataset.id); dsBao=dsBao.filter(x=>x.id!==b.dataset.id); }),
+  chepbao:async()=>{ const t=dsBao.map(chuBao).join('\n\n'); tot=true; try{ await navigator.clipboard.writeText(t); bao='Đã chép. Dán vào chat với Claude.'; }catch{ bao=t; } veHop(); hop.scrollTop=0; },
   mo:()=>mo_(uid&&!T.hetPhien?'tk':'vao'), cup:()=>mo_('hang'), dong:()=>hop.close(), ve:()=>mo_('tk'),
   sua:()=>mo_('sua'), hienlai:()=>chay(()=>doiHien(true)), ky:b=>{ ky=b.dataset.k; veHop(); hop.querySelector('.tkky [aria-pressed=true]').focus(); },
   kieu:()=>{ email=hop.querySelector('[name=email]').value; taoMoi=!taoMoi; bao=''; veHop(); hop.querySelector('[name=email]').focus(); },
@@ -174,12 +216,12 @@ const LAM={
   gop:()=>gopTin.co(), khonggop:()=>gopTin.khong()};
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-tk]'); if(b&&!b.disabled) LAM[b.dataset.tk]?.(b); else if(e.target===hop&&man!=='gop'&&!ban) hop.close(); });
 hop.addEventListener('cancel',e=>{ if(man==='gop') e.preventDefault(); });
-hop.addEventListener('close',()=>{ sau=''; });
+hop.addEventListener('close',()=>{ sau=''; if(bc&&!bc.gui) bc.xong(false); bc=null; if(man==='bao') man='tk'; });
 hop.addEventListener('submit',e=>{ e.preventDefault(); e.stopPropagation(); FORM[e.target.dataset.f]?.(new FormData(e.target)); });
 hop.addEventListener('change',e=>{ if(e.target.matches('[data-hien]')){ const co=e.target.checked; chay(()=>doiHien(co)); } });
 for(const t of ['keydown','input','change','toggle']) hop.addEventListener(t,e=>e.stopPropagation());
 ve(); (document.querySelector('#tai-khoan')||document.querySelector('claude-header')).append(cup,nut); document.body.append(hop);
-new MutationObserver(()=>{ const o=document.querySelector('#xep-hang'); if(o&&!o.dataset.h) veThe(); }).observe(document.querySelector('main'),{childList:true,subtree:true});
+new MutationObserver(()=>{ const o=document.querySelector('#xep-hang'); if(o&&!o.dataset.h) veThe(); const n=document.querySelector('#nhac-hoc'); if(n&&!n.dataset.h) veNhac(); }).observe(document.querySelector('main'),{childList:true,subtree:true});
 /* đăng nhập từ nút xếp hạng thì mở lại bảng sau khi vào */
 addEventListener('load',()=>setTimeout(async()=>{ const s=boNho('tvrt.sau'); if(!uid||T.hetPhien) return; boNho('tvrt.sau',null); if(s!=='hang') return;
   for(let i=0;i<40&&!F&&!T.hetPhien;i++) await new Promise(k=>setTimeout(k,250)); await new Promise(k=>setTimeout(k,600)); if(F&&!hop.open) mo_('hang'); },300));

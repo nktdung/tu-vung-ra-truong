@@ -1,5 +1,5 @@
 /* Cho trang mở được khi mất mạng: luôn lấy bản mới trước, không có mạng thì dùng bản đã lưu. */
-const TEN='tvrt-v8';
+const TEN='tvrt-v9';
 const CO_BAN=['./','index.html','app.js','github.js','tai-khoan.js','firebase-config.js','firebase.js','bai.json','cau.json','hinh.json','mau.json','tap.json','words.json','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{ self.skipWaiting(); e.waitUntil(caches.open(TEN).then(c=>c.addAll(CO_BAN))); });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -11,6 +11,7 @@ self.addEventListener('fetch',e=>{
   if(r.method!=='GET') return;
   const font=/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if(u.origin!==location.origin&&!font) return;
+  if(u.pathname.endsWith('.ics')) return;   // để điện thoại tự mở lịch
   e.respondWith((async()=>{
     const c=await caches.open(TEN), old=await c.match(r,{ignoreSearch:!font});
     if(font&&old) return old;

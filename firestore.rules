@@ -13,7 +13,7 @@ service cloud.firestore {
              && request.resource.data.ds is list && request.resource.data.ds.size() <= 20));
     }
 
-    // Nhóm học: ai có mã mời thì mở được tên nhóm, không ai xem được danh sách mọi nhóm.
+    // Bảng xếp hạng chung là nhom/CHAMNHAT.
     match /nhom/{ma} {
       function laChu() { return get(/databases/$(database)/documents/nhom/$(ma)).data.chu == request.auth.uid; }
       function nhomDung() {
@@ -47,6 +47,27 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/nhom/$(ma));
         allow delete: if request.auth != null && (request.auth.uid == uid || laChu());
       }
+    }
+
+    // Báo sai: ai đăng nhập cũng gửi được, mỗi câu một báo cáo. Chỉ chủ web xem và xóa được.
+    match /baoloi/{id} {
+      function chuWeb() {
+        return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email == 'EMAIL_CUA_BAN';
+      }
+      function baoDung() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'ma', 'ly', 'noi', 'cau', 'dapan', 'chon', 'luc'])
+          && d.uid == request.auth.uid
+          && d.ma is string && d.ma.matches('^[a-z]{1,3}_[A-Za-z0-9_.:-]{1,80}$')
+          && id == d.uid + '_' + d.ma
+          && d.ly in ['dapan', 'nhieu', 'nghia', 'chu', 'khac']
+          && d.noi is string && d.noi.size() <= 500 && d.cau is string && d.cau.size() <= 500
+          && d.dapan is string && d.dapan.size() <= 500 && d.chon is string && d.chon.size() <= 500
+          && d.luc == request.time;
+      }
+      allow read, delete: if chuWeb();
+      allow create, update: if request.auth != null && baoDung();
     }
   }
 }
