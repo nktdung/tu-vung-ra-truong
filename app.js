@@ -25,7 +25,7 @@ const LESSONS = [
 const PARTS = ['Language and Education','Science and Human Environment','Sports and Medicine','Society and Gender','Literature and the Arts'];
 /* Mỗi kỳ thi lấy 6 bài. Người học tự chọn ở #hom-nay/bai-thi, lưu trong P.set.thi; chưa chọn thì dùng 6 bài gợi ý này. */
 const STAR = ['1-6','2-7','3-5','4-5','5-4','5-5'];
-const POS = {n:'danh từ',v:'động từ',adj:'tính từ',adv:'trạng từ',prep:'giới từ',phr:'cụm từ'};
+const POS = {n:'danh từ',v:'động từ',adj:'tính từ',adv:'trạng từ',prep:'giới từ',conj:'liên từ',phr:'cụm từ'};
 /* Các dạng viết lại câu và công thức nằm trong mau.json: k mã dạng, t tên, y khi nào dùng, f các công thức
    (t tên, a câu gốc, b câu mới, d dấu hiệu, m chỗ dễ sai, c id các câu trong sách theo công thức đó). */
 let MAU=[], MK={}, KINDS={}, FOF={};
@@ -78,25 +78,31 @@ function index(){
   MAU.forEach(g=>{ MK[g.k]=g; KINDS[g.k]=[g.t]; g.ids=new Set(); g.f.forEach((f,i)=>{ f.c=f.c.filter(x=>byC[x]); f.c.forEach(x=>{ g.ids.add(x); (FOF[x]??=[]).push([g.k,i]); }); }); });
   for(const x in FOF) FOF[x].sort((a,b)=>(b[0]===byC[x].k)-(a[0]===byC[x].k)); // công thức đúng dạng của câu đứng trước
 }
-/* Bài thi đang chọn. Trọng tâm (tier 1) của mọi bài thi học trước, phần mở rộng (tier 2) học sau, rồi mới tới các bài khác. */
+/* Mỗi bài có từ trọng tâm (t 1, 3) và từ mở rộng (t 2, 4). Thứ tự học: trọng tâm rồi mở rộng của các bài thi, trọng tâm của các bài khác,
+   sau cùng là mở rộng của các bài khác. Phần sau cùng không tính vào lịch, chỉ đưa vào khi còn ngày trống trước đợt ôn tổng. */
+const wide = w => w.t===2||w.t===4;
 const goodL = a => { const s=new Set(Array.isArray(a)?a:[]); return LESSONS.map(x=>x[0]).filter(l=>s.has(l)); };
 let exMemo={src:0,list:[],set:new Set(),order:[]};
 function exNow(){
   const src=P.set.thi; if(exMemo.src===src&&exMemo.n===W.length) return exMemo;
-  const g=goodL(src), list=g.length?g:STAR, set=new Set(list), lp=Object.fromEntries(LESSONS.map((x,i)=>[x[0],i])), rank=w=>set.has(w.l)?(w.t===2?2:1):3;
-  return exMemo={src,n:W.length,list,set,order:[...W].sort((a,b)=>rank(a)-rank(b)||lp[a.l]-lp[b.l]||(a.t-b.t)*(rank(a)===3)||a.i-b.i)};
+  const g=goodL(src), list=g.length?g:STAR, set=new Set(list), lp=Object.fromEntries(LESSONS.map((x,i)=>[x[0],i])), rank=w=>set.has(w.l)?(wide(w)?2:1):wide(w)?4:3;
+  return exMemo={src,n:W.length,list,set,order:[...W].sort((a,b)=>rank(a)-rank(b)||lp[a.l]-lp[b.l]||a.i-b.i)};
 }
 const isEx = l => exNow().set.has(l), exL = () => exNow().list, exW = () => W.filter(w=>isEx(w.l)), exC = () => C.filter(c=>isEx(c.l));
 const nEx = () => exL().length+' bài thi', nOther = () => LESSONS.length-exL().length;
-const tier = w => isEx(w.l)&&w.t>2?1:w.t;
+const tier = w => w.t>2?w.t-2:w.t;
+const must = w => isEx(w.l)||!wide(w), mustC = c => isEx(c.l)||c.t!==4; // phần nằm trong lịch
 const box = (k,id) => P[k][id]?.[0]||0;
 const daysLeft = () => P.set.exam ? keyNum(P.set.exam)-dayNum() : null;
 const spare = l => Math.max(3,Math.min(21,Math.round(l*.12))); // số ngày cuối chừa lại để ôn tổng và thi thử
+const LASTNEW=21, roomy = () => { const l=daysLeft(); return l===null||l<0||l>LASTNEW; }; // còn đủ ngày để mở thêm phần ngoài lịch
 /* Lộ trình: ngày học hết từ mới của các bài thi, của các bài còn lại, rồi quãng ôn tổng tới ngày thi. */
 function road(){
   const n=P.set.n, t=dayNum(), start=dayLog()[0]>=n?t+1:t, left=f=>W.filter(w=>f(w)&&!box('w',w.id)).length;
-  const r6=left(w=>isEx(w.l)), rx=left(w=>!isEx(w.l)), e6=r6?start+Math.ceil(r6/n)-1:null, ex=P.set.ext&&rx?start+Math.ceil((r6+rx)/n)-1:null;
-  return {r6,rx,e6,ex,end:ex??e6};
+  const r6=left(w=>isEx(w.l)), rx=left(w=>!isEx(w.l)&&must(w)), rd=left(w=>!must(w)), e6=r6?start+Math.ceil(r6/n)-1:null, ex=P.set.ext&&rx?start+Math.ceil((r6+rx)/n)-1:null, end=ex??e6;
+  // phần mở rộng của các bài khác học tiếp tới khi còn LASTNEW ngày
+  const l=daysLeft(), stop=l===null||l<0?Infinity:t+l-LASTNEW-1, ed=P.set.ext&&rd?Math.min(stop,start+Math.ceil((r6+(P.set.ext?rx:0)+rd)/n)-1):null;
+  return {r6,rx,rd,e6,ex,end,ed:ed!==null&&ed>=(end===null?start:end+1)?ed:null};
 }
 /* Đến hạn ôn khi tới ngày hẹn. Riêng những ngày cuối trước ngày thi, mọi từ đã học được chia đều ra hỏi lại một lượt:
    4 ngày nếu học ít từ, dài dần tới 14 ngày khi đã học nhiều (khoảng 130 từ mỗi ngày) để không ngày nào bị dồn quá. */
@@ -129,14 +135,16 @@ function setBox(id,b){ const t=dayNum(), o=P.w[id]; P.w[id]=[b,b?t+GAP[b]:t,o?o[
 
 const dueW = () => W.filter(w=>isDue(P.w[w.id],w.i)).sort((a,b)=>P.w[a.id][0]-P.w[b.id][0]||P.w[a.id][1]-P.w[b.id][1]);
 const dueC = () => C.filter(c=>isDue(P.c[c.id],c.i)).sort((a,b)=>P.c[a.id][1]-P.c[b.id][1]);
-const newW = () => exNow().order.filter(w=>inScope(w)&&!box('w',w.id));
+const newW = all => { const ok=P.set.ext&&(all||roomy()); return exNow().order.filter(w=>(must(w)?inScope(w):ok)&&!box('w',w.id)); };
 function newC(){ // xen kẽ các bài để buổi nào cũng gặp nhiều kiểu câu
   const by=exL().map(l=>(cOfL[l]||[]).filter(c=>!box('c',c.id))), out=[];
   for(let i=0;by.some(x=>x.length>i);i++) by.forEach(x=>{ if(x[i]) out.push(x[i]); });
   // hết các bài thi mới tới câu của các bài khác, đi lần lượt từng bài như thứ tự học từ
-  if(P.set.ext) for(const x of LESSONS) if(!isEx(x[0])) out.push(...(cOfL[x[0]]||[]).filter(c=>!box('c',c.id)));
+  if(P.set.ext) for(const x of LESSONS) if(!isEx(x[0])) out.push(...(cOfL[x[0]]||[]).filter(c=>mustC(c)&&!box('c',c.id)));
+  // câu ngoài lịch: chỉ khi đã mở hết từ trong lịch và còn ngày trống
+  if(P.set.ext&&roomy()&&!W.some(w=>must(w)&&!box('w',w.id))) out.push(...C.filter(c=>!mustC(c)&&!box('c',c.id)));
   return out; }
-const perC = () => { const rw=newW().length, rc=newC().length; return Math.max(2,Math.min(12,rw?Math.ceil(rc/Math.ceil(rw/P.set.n)):Math.ceil(P.set.n/4))); };
+const perC = () => { const rw=newW().filter(must).length, rc=newC().filter(mustC).length; return Math.max(2,Math.min(12,rw?Math.ceil(rc/Math.ceil(rw/P.set.n)):Math.ceil(P.set.n/4))); };
 function today(){
   const d=dayLog(), rv=dueW(), dc=dueC(), nc=newC().slice(0,Math.max(0,perC()-d[3]));
   const jam=rv.length>Math.max(100,P.set.n*6), nw=jam?[]:newW().slice(0,Math.max(0,P.set.n-d[0])); // dồn bài quá nhiều thì ôn trước, tạm dừng từ mới
@@ -277,6 +285,7 @@ function revOpts(w){
   let pool=shuffle((ofL[w.l]||[]).filter(fits));
   if(pool.length<3) pool=[...pool,...shuffle(W.filter(x=>x.l!==w.l&&fits(x)))];
   if(pool.length<3) pool=[...pool,...shuffle(W.filter(x=>x.p!==w.p&&other(x)&&/ /.test(x.w)===/ /.test(w.w)))];
+  const seen=new Set(); pool=pool.filter(x=>!seen.has(x.w)&&seen.add(x.w)); // từ có ở hai bài chỉ hiện một lần
   return shuffle([{t:w.w,ok:1},...pool.slice(0,3).map(x=>({t:x.w}))]);
 }
 function cauOpts(c){
@@ -311,7 +320,7 @@ function enter(){
   ses.cur = s.k==='syn'?{opts:synOpts(w)}: s.k==='rev'?{opts:revOpts(w)}: s.k==='cau'?{opts:cauOpts(c)}: s.k==='xep'?bits(c): {};
 }
 function daily(more){
-  const p=today(), nw=more?newW().slice(0,more):p.nw, rv=shuffle(p.rv.slice(0,40)), steps=[];
+  const p=today(), nw=more?newW(true).slice(0,more):p.nw, rv=shuffle(p.rv.slice(0,40)), steps=[];
   const groups=[]; for(let i=0;i<nw.length;i+=5) groups.push(nw.slice(i,i+5));
   const cut=Math.ceil(rv.length/(groups.length+1)), ask1=x=>({k:asked(x.id),id:x.id});
   steps.push(...rv.slice(0,cut).map(ask1));
@@ -457,14 +466,16 @@ function lessonRow(l,name,page){
     <span class="cnt">${t.known||t.learn?`Đã thuộc ${t.known}/${t.n} từ${t.learn?`, đang học ${t.learn}`:''}`:`${t.n} từ${cs.length?`, ${cs.length} câu viết lại`:''}`}</span></summary>
     <div class="more"><button type="button" class="btn small main" data-do="lesson" data-l="${l}">Học bài này</button><button type="button" class="btn small" data-do="cards" data-l="${l}">Thẻ nhớ</button><button type="button" class="btn small" data-do="typing" data-l="${l}">Gõ từ</button>${cs.length?`<button type="button" class="btn small" data-do="cauof" data-l="${l}">Viết lại câu</button>`:''}<button type="button" class="btn small" data-do="listof" data-l="${l}">Xem từ</button>${byB[l]?`<a class="btn small" href="#bai-doc/${l}">Tóm tắt bài</a>`:''}</div></details>`;
 }
+const so = n => String(n).replace(/\B(?=(\d{3})+$)/g,'.');
 function roadHtml(l){
-  const r=road(), t=dayNum(), ex=l!==null&&l>0?t+l:null, c6=exC().filter(c=>!box('c',c.id)).length, cx=C.length-exC().length;
-  const on=!r.r6&&(!P.set.ext||!r.rx)?3:r.r6?1:2, cl=i=>on===i?' class="on"':on>i?' class="ok"':'';
-  const rev=r.end?r.end+1:t, late=ex!==null&&r.end&&r.end>=ex;
+  const r=road(), t=dayNum(), ex=l!==null&&l>0?t+l:null, c6=exC().filter(c=>!box('c',c.id)).length, oc=C.filter(c=>!isEx(c.l)&&!box('c',c.id)), cx=oc.filter(mustC).length, cd=oc.length-cx;
+  const on=r.r6?1:P.set.ext&&r.rx?2:r.ed?3:4, cl=i=>on===i?' class="on"':on>i?' class="ok"':'';
+  const rev=(r.ed??r.end??t-1)+1, late=ex!==null&&r.end&&r.end>=ex, days=l-keepN(l)-(dayLog()[0]>=P.set.n?1:0), all=l>LASTNEW&&days>0?Math.ceil((r.r6+r.rx+r.rd)/days):0;
   return `<h3>Lộ trình</h3><ol class="road">
-    <li${cl(1)}><b>${nEx()}</b><small>${r.r6?`Còn ${r.r6} từ mới${c6?`, ${c6} câu viết lại`:''}`:'Đã mở hết từ mới'}</small><span>${r.e6?'xong khoảng '+dm(r.e6):'xong'}</span></li>
-    ${nOther()?`<li${cl(2)}><b>${nOther()} bài còn lại</b><small>${!P.set.ext?`${r.rx} từ, ${cx} câu, đang tắt. <button type="button" class="link" data-do="exton">Bật học thêm</button>`:r.rx?`Còn ${r.rx} từ mới, ${cx} câu viết lại`:'Đã mở hết từ mới'}</small><span>${!P.set.ext?'chưa xếp':r.ex?'xong khoảng '+dm(r.ex):'xong'}</span></li>`:''}
-    <li${cl(3)}><b>Ôn tổng và thi thử</b><small>${ex===null?'Điền ngày thi để biết còn bao nhiêu ngày ôn':late?'Chưa còn ngày nào để ôn: tăng số từ mới mỗi ngày hoặc tắt phần học thêm các bài khác':`${ex-rev} ngày chỉ ôn lại, mỗi tuần làm một đề thi thử`}</small><span>${ex===null?'':late?'thiếu ngày':rev>=ex?'ngày thi '+dm(ex):`${dm(rev)} đến ${dm(ex)}`}</span></li></ol>`;
+    <li${cl(1)}><b>${nEx()}</b><small>${r.r6?`Còn ${so(r.r6)} từ mới${c6?`, ${c6} câu viết lại`:''}`:'Đã mở hết từ mới'}</small><span>${r.e6?'xong khoảng '+dm(r.e6):'xong'}</span></li>
+    ${nOther()?`<li${cl(2)}><b>${nOther()} bài còn lại</b><small>${!P.set.ext?`${so(r.rx)} từ, ${cx} câu, đang tắt. <button type="button" class="link" data-do="exton">Bật học thêm</button>`:r.rx?`Còn ${so(r.rx)} từ trọng tâm, ${cx} câu viết lại`:'Đã mở hết từ trọng tâm'}</small><span>${!P.set.ext?'chưa xếp':r.ex?'xong khoảng '+dm(r.ex):'xong'}</span></li>`:''}
+    ${nOther()&&P.set.ext&&(r.rd||cd)?`<li${cl(3)}><b>Mở rộng, không bắt buộc</b><small>${so(r.rd)} từ, ${cd} câu. Bài nào chọn làm bài thi thì học đủ cả phần này, còn lại chỉ đưa vào khi lịch trống.${all>P.set.n&&all<31&&(r.r6||r.rx)?` Muốn học hết trước ngày thi: <button type="button" class="link" data-do="fit" data-n="${all}">${all} từ mỗi ngày</button>.`:''}</small><span>${r.ed?'từ '+dm(Math.max(t,(r.end??t-1)+1)):'tự chọn'}</span></li>`:''}
+    <li${cl(4)}><b>Ôn tổng và thi thử</b><small>${ex===null?'Điền ngày thi để biết còn bao nhiêu ngày ôn':late?'Chưa còn ngày nào để ôn: tăng số từ mới mỗi ngày hoặc tắt phần học thêm các bài khác':`${ex-rev} ngày chỉ ôn lại, mỗi tuần làm một đề thi thử`}</small><span>${ex===null?'':late?'thiếu ngày':rev>=ex?'ngày thi '+dm(ex):`${dm(rev)} đến ${dm(ex)}`}</span></li></ol>`;
 }
 /* Con đường qua các bài thi tới mũ tốt nghiệp: vòng quanh mỗi chặng đầy dần theo số từ đã nhớ. Có 6 chỗ đứng;
    chọn ít bài hơn thì rải đều, nhiều hơn thì hiện 6 bài quanh bài đang học. */
@@ -483,24 +494,25 @@ function scene(){
     <path class="cap" d="M400 86v34q38 26 80 0V86l-40 16z"/><path class="capt" d="M440 40l86 32-86 32-86-32z"/><path d="M440 72l70 12v34" fill="none" stroke="#ff7d5e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="510" cy="124" r="8" fill="#ff7d5e"/></svg>
     ${st.map(s=>`<button type="button" class="stop${s.left?' left':''}${s.low?' low':''}${s===cur?' now':''}${s.t.known===s.t.n?' done':''}" style="left:${s.x}%;top:${s.y}%;--p:${s.t.p.toFixed(1)}%" data-do="stopat" data-l="${s.l}" aria-label="Bài ${s.l}: ${esc(title(s.l))}, đã thuộc ${s.t.known} trên ${s.t.n} từ${s===cur?', bài đang học':''}"><i><b>${s.l}</b></i><span>${esc(SHORT[s.l])}</span></button>`).join('')}</div>`;
 }
+const keepN = l => l>0?Math.min(Math.max(spare(l),Math.min(SWEEP[1],Math.ceil(W.filter(w=>inScope(w)&&must(w)).length/130))),Math.max(3,Math.floor(l/3))):3; // số ngày cuối chỉ ôn
 function vHome(){
-  const p=today(), six=exW(), t6=tally(six), tc=tally(exC(),'c'), l=daysLeft(), bits=[], rest=newW().length;
+  const p=today(), six=exW(), t6=tally(six), tc=tally(exC(),'c'), l=daysLeft(), bits=[], rest=newW().filter(must).length, extra=newW(true).length;
   if(p.nw.length) bits.push(p.nw.length+'&nbsp;từ&nbsp;mới'); if(p.rv.length) bits.push(p.rv.length+'&nbsp;từ&nbsp;ôn&nbsp;lại'); if(p.cs.length) bits.push(p.cs.length+'&nbsp;câu&nbsp;viết&nbsp;lại');
   const waiting=net.state==='wait'&&blank(), did=dayLog()[1], fresh=!waiting&&blank();
   const sec=p.nw.length*22+p.rv.length*9+p.cs.length*24, mins=Math.max(1,Math.round(sec/60));
   const h1=waiting?'Đang tải tiến độ của bạn':bits.length?`${did?'Còn':'Hôm nay'}: ${bits.join(', ')}`:'Xong phần hôm nay rồi';
   const lead=waiting?'Chờ vài giây để lấy lại những từ bạn đã học.':bits.length?`Khoảng ${mins} phút${p.rv.length>40?', chia thành nhiều lượt':''}. ${p.jam?'Bài ôn đang dồn lại nên hôm nay tạm chưa thêm từ mới.':'Câu hỏi theo hai phần của đề thi: chọn từ đồng nghĩa và viết lại câu.'}`:'Nghỉ được rồi. Nếu còn sức, học thêm vài từ mới hoặc làm một đề thi thử.';
   const wk=week7(), top=Math.max(1,...wk.map(x=>x.n)), run=streak();
-  const sweep=Math.min(SWEEP[1],Math.ceil(W.filter(inScope).length/130)), keep=l>0?Math.min(Math.max(spare(l),sweep),Math.max(3,Math.floor(l/3))):3, need=l!==null&&l>0?Math.ceil(rest/Math.max(1,l-keep)):0, fit=PER.find(x=>x>=need)||60, end=Math.ceil(rest/P.set.n);
-  const goal=!rest?'Bạn đã mở hết từ mới trong phạm vi này, giờ chỉ còn ôn lại.':l===null?`Mỗi ngày ${P.set.n} từ mới thì khoảng ngày ${dm(dayNum()+end-1)} bạn học hết ${rest} từ còn lại. Điền ngày thi để lịch ôn dồn về đúng những ngày cuối.`
+  const keep=keepN(l), need=l!==null&&l>0?Math.ceil(rest/Math.max(1,l-keep)):0, fit=PER.find(x=>x>=need)||60, end=Math.ceil(rest/P.set.n);
+  const goal=!rest?(extra&&roomy()?'Bạn đã mở hết từ trong lịch. Trang đang đưa thêm phần mở rộng của các bài khác, học được tới đâu hay tới đó.':'Bạn đã mở hết từ mới trong lịch, giờ chỉ còn ôn lại.'):l===null?`Mỗi ngày ${P.set.n} từ mới thì khoảng ngày ${dm(dayNum()+end-1)} bạn học hết ${so(rest)} từ trong lịch. Điền ngày thi để lịch ôn dồn về đúng những ngày cuối.`
     :l<0?'Ngày thi đã qua. Đổi ngày khác nếu bạn thi lại.':l===0?'Hôm nay thi rồi. Xem lướt mục Hay sai rồi đi thi thật thoải mái nhé.'
-    :`Còn ${l} ngày tới ngày thi. Để học hết ${rest} từ chưa học và chừa ${keep} ngày cuối ôn lại, mỗi ngày cần khoảng ${need} từ mới.`;
+    :`Còn ${l} ngày tới ngày thi. Để học hết ${so(rest)} từ trong lịch và chừa ${keep} ngày cuối ôn lại, mỗi ngày cần khoảng ${need} từ mới.`;
   const mock=ex&&!ex.done?'Làm tiếp đề thi thử':'Thi thử', others=LESSONS.filter(x=>!isEx(x[0])), extN=W.length-six.length, extC=C.length-tc.n;
   const bad=missed('w').length+missed('c').length, bad2=missed('w',2).length+missed('c',2).length;
   return `<div class="band"><div class="in">
     <div class="plan"><h1>${h1}</h1><p>${lead}</p>
       <div class="row">${bits.length||waiting?`<button type="button" class="btn main" data-do="daily"${waiting?' disabled':''}>${did?'Học tiếp':'Bắt đầu học'}</button><a class="btn" href="#thi-thu">${mock}</a>`
-        :`${rest?'<button type="button" class="btn main" data-do="more">Học thêm 10 từ mới</button>':''}<a class="btn${rest?'':' main'}" href="#thi-thu">${mock}</a>`}</div>
+        :`${extra?'<button type="button" class="btn main" data-do="more">Học thêm 10 từ mới</button>':''}<a class="btn${extra?'':' main'}" href="#thi-thu">${mock}</a>`}</div>
       <div class="sums"><div><b>${t6.known}<i>/${t6.n}</i></b><span>từ đã thuộc</span></div>${t6.learn?`<div><b>${t6.learn}</b><span>từ đang học</span></div>`:''}<div><b>${tc.known}<i>/${tc.n}</i></b><span>câu đã nắm</span></div>${l!==null&&l>=0?`<div><b>${l}</b><span>ngày nữa thi</span></div>`:''}</div></div>
     ${scene()}</div></div>
   <div class="wrap" style="padding-top:0">
@@ -520,11 +532,11 @@ function vHome(){
       <div><section class="card kh"><h2>Kế hoạch</h2>
         <div class="two"><label class="field" for="exam">Ngày thi<input type="date" id="exam" value="${esc(P.set.exam)}"></label>
         <label class="field" for="per">Từ mới mỗi ngày<select id="per">${[...new Set([...PER,P.set.n])].sort((a,b)=>a-b).map(x=>`<option value="${x}"${x===P.set.n?' selected':''}>${x} từ</option>`).join('')}</select></label></div>
-        <p>${goal}${need&&fit!==P.set.n&&need>0?` <button type="button" class="link" data-do="fit" data-n="${fit}">Đổi thành ${fit} từ</button>`:''}</p>
+        <p>${goal}${need>0&&(fit>P.set.n||fit<P.set.n&&!extra)?` <button type="button" class="link" data-do="fit" data-n="${fit}">Đổi thành ${fit} từ</button>`:''}</p>
         ${P.set.exam===PLAN.exam&&l>0&&!P.set.ts?`<p class="soft">Ngày thi đang để tạm là 30/6/2027. Sửa thành ngày thi của bạn, lịch sẽ tự tính lại.</p>`:''}
         ${roadHtml(l)}</section></div>
     </div>
-    ${others.length?`<details class="others card arr" data-l="others"${openL.has('others')?' open':''}><summary><h2>${others.length} bài khác trong sách, ${extN} từ${extC?`, ${extC} câu viết lại`:''}</h2></summary>
+    ${others.length?`<details class="others card arr" data-l="others"${openL.has('others')?' open':''}><summary><h2>${others.length} bài khác trong sách, ${so(extN)} từ${extC?`, ${extC} câu viết lại`:''}</h2></summary>
       <label class="tick"><input type="checkbox" id="ext"${P.set.ext?' checked':''}> Học luôn từ và câu viết lại của các bài này sau khi hết ${nEx()}</label>
       <div class="parts">${PARTS.map((n,i)=>`<section><h3>${esc(n)}</h3>${others.filter(x=>x[0][0]==i+1).map(x=>lessonRow(...x)).join('')}</section>`).join('')}</div></details>`:''}
     <div class="foot"><p>Một từ được tính là đã thuộc khi bạn trả lời đúng ở 4 ngày khác nhau, lần thứ tư phải tự gõ lại từ. Sai một lần thì từ đó quay về từ đầu.</p>
@@ -709,8 +721,8 @@ const setupSum = () => { const n=setup.syn+setup.cau; return !n?'Đề chưa có
 const saveExam = () => { if(!TK.dong) try{ ex&&!ex.done?localStorage.setItem('tvrt.exam'+TK.duoi,JSON.stringify(ex)):localStorage.removeItem('tvrt.exam'+TK.duoi); }catch{} };
 function makeExam(){
   const ws=W.filter(w=>setup.l==='six'?isEx(w.l):setup.l==='all'||w.l===setup.l), cs=C.filter(c=>setup.l==='six'?isEx(c.l):setup.l==='all'||c.l===setup.l);
-  // từ trọng tâm có khả năng ra đề cao hơn; tuỳ cách lấy câu mà chỗ yếu hoặc phần đã học được chọn trước
-  const rank=r=>setup.src==='weak'?(r&&r[5]>0&&r[0]<4?0:r&&r[0]&&r[0]<4?1:2):setup.src==='seen'?(r&&r[0]?0:1):0, take=(list,k,n)=>list.map(x=>[rank(P[k][x.id])*10+(x.t?tier(x):0)*.6+Math.random()*2,x]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]);
+  // từ trọng tâm có khả năng ra đề gấp đôi từ mở rộng; tuỳ cách lấy câu mà chỗ yếu hoặc phần đã học được chọn trước
+  const rank=r=>setup.src==='weak'?(r&&r[5]>0&&r[0]<4?0:r&&r[0]&&r[0]<4?1:2):setup.src==='seen'?(r&&r[0]?0:1):0, take=(list,k,n)=>list.map(x=>[rank(P[k][x.id])*10+Math.random()*(k==='w'&&wide(x)?2:1),x]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]);
   ex={at:now(),ts:now(),l:setup.l,mins:setup.mins,how:setup.how,wt:setup.wt,ctx:setup.ctx,end:setup.mins?Date.now()+setup.mins*60000:0,done:false,
     qs:[...shuffle(take(ws,'w',setup.syn)).map(w=>({k:'syn',id:w.id,opts:synOpts(w),pick:null})),...shuffle(take(cs,'c',setup.cau)).map(c=>setup.how==='pick'?{k:'cau',id:c.id,opts:cauOpts(c),pick:null}:{k:'viet',id:c.id,text:'',ok:null})]};
   saveExam(); render(true);
@@ -896,7 +908,7 @@ const DO={
   next:()=>next(),
   known:()=>{ // từ đã biết: xếp vào nhóm đã thuộc, lấy một từ mới khác thế chỗ
     const s=ses.steps[ses.i], old=s.id, had=new Set(ses.steps.map(x=>x.id)); setBox(old,4);
-    const l=byW[old].l, one=ses.name.startsWith('Bài'), nx=exNow().order.find(w=>(one?w.l===l:inScope(w))&&!box('w',w.id)&&!had.has(w.id));
+    const l=byW[old].l, one=ses.name.startsWith('Bài'), nx=(one?exNow().order.filter(w=>w.l===l&&!box('w',w.id)):newW()).find(w=>!had.has(w.id));
     if(nx){ ses.steps.forEach((x,i)=>{ if(i>ses.i&&x.id===old) x.id=nx.id; }); ses.steps[ses.i]={k:'new',id:nx.id}; enter(); render(true); }
     else { ses.steps=ses.steps.filter((x,i)=>i<ses.i||x.id!==old); enter(); render(true); } },
   choose:b=>{ const c=ses.cur, j=Number(b.dataset.j); if(c.pick!=null||!c.opts[j]) return; c.pick=j; settle(!!c.opts[j].ok); render(); seen(); },
