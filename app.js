@@ -37,7 +37,9 @@ const KINDS = {
   compare:['So sánh, “như thể”','A is less lucky than B → B is luckier than A → A is not as lucky as B; as if'],
   if:['Điều kiện','If → as long as / once; a lack of water → If you don’t drink enough water'],
   connect:['Nối hai ý','not just … → not only … but also …; instead of + V-ing → …, but …']};
-const PER = [5,10,15,20,25,30,40,50,60];
+const PER = [5,8,10,12,15,20,25,30,40,50,60];
+/* Lịch mặc định: người học nói khoảng 6 tháng nữa thi (cuối tháng 6/2027) và muốn học từ từ. Ngày thi sửa được ở trang Hôm nay. */
+const PLAN = {exam:'2027-06-30',n:12,ext:true};
 const GAP = [0,1,2,4,8,16,32];
 const DOW = ['CN','T2','T3','T4','T5','T6','T7'];
 
@@ -68,7 +70,7 @@ const speaker = (text,label='Nghe') => `<button class="say" type="button" data-d
 
 /* ---------- dữ liệu và trạng thái ---------- */
 let W=[], C=[], B=[], ORDER=[], byW={}, byC={}, byB={}, ofL={}, cOfL={};
-let P={w:{},c:{},set:{n:20,exam:'',ext:false,typ:true,ts:0},days:{},exams:{}};
+let P={w:{},c:{},set:{...PLAN,typ:true,ts:0},days:{},exams:{}};
 let ses=null, pa={mode:'pick',l:'all',k:'all'}, ex=null, wl={q:'',l:'six',f:'all',hide:false,n:60}, view='hom-nay', rd=null, io={open:false,msg:'',code:''};
 const openL=new Set();
 
@@ -81,11 +83,21 @@ function index(){
 }
 const box = (k,id) => P[k][id]?.[0]||0;
 const daysLeft = () => P.set.exam ? keyNum(P.set.exam)-dayNum() : null;
-/* Đến hạn ôn khi tới ngày hẹn. Riêng bốn ngày cuối trước ngày thi, mọi từ đã học được chia đều ra hỏi lại một lượt. */
-const LAST=4;
+const spare = l => Math.max(3,Math.min(21,Math.round(l*.12))); // số ngày cuối chừa lại để ôn tổng và thi thử
+/* Lộ trình: ngày học hết từ mới của 6 bài thi, của 42 bài còn lại, rồi quãng ôn tổng tới ngày thi. */
+function road(){
+  const n=P.set.n, t=dayNum(), start=dayLog()[0]>=n?t+1:t, left=f=>W.filter(w=>f(w)&&!box('w',w.id)).length;
+  const r6=left(w=>w.t<3), rx=left(w=>w.t>=3), e6=r6?start+Math.ceil(r6/n)-1:null, ex=P.set.ext&&rx?start+Math.ceil((r6+rx)/n)-1:null;
+  return {r6,rx,e6,ex,end:ex??e6};
+}
+/* Đến hạn ôn khi tới ngày hẹn. Riêng những ngày cuối trước ngày thi, mọi từ đã học được chia đều ra hỏi lại một lượt:
+   4 ngày nếu học ít từ, dài dần tới 14 ngày khi đã học nhiều (khoảng 130 từ mỗi ngày) để không ngày nào bị dồn quá. */
+const SWEEP=[4,14]; let sweepAt=0, sweepN=4;
+function lastN(){ const n=Date.now(); if(n-sweepAt>400){ sweepAt=n; sweepN=Math.max(SWEEP[0],Math.min(SWEEP[1],Math.ceil(Object.keys(P.w).length/130))); } return sweepN; }
 function isDue(r,i){
   if(!r||!r[0]) return false; const t=dayNum(); if(r[1]<=t) return true;
-  const l=daysLeft(); return l!==null&&l>0&&l<=LAST&&r[3]<t-(LAST-l)&&i%LAST<=LAST-l;
+  const l=daysLeft(); if(l===null||l<=0||l>SWEEP[1]) return false;
+  const L=lastN(); return l<=L&&r[3]<t-(L-l)&&i%L<=L-l;
 }
 const inScope = w => w.t<3||P.set.ext;
 const cIn = c => STAR.includes(c.l)||P.set.ext; // câu của 42 bài khác chỉ vào phần học khi bật học thêm
@@ -129,7 +141,7 @@ let localTimer=0;
 let daDoc=false;
 function gopTab(){ if(!daDoc||net.state!=='local') return; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o){ merge('w',{items:o.w}); merge('c',{items:o.c}); merge('s',{set:o.set,days:o.days,exams:o.exams}); } }catch{} }
 function saveLocal(){ clearTimeout(localTimer); localTimer=0; if(!daDoc) return; gopTab(); try{ localStorage.setItem('tvrt.v1',JSON.stringify(P)); }catch{} }
-function loadLocal(){ daDoc=true; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o){ P={...P,...o,set:{...P.set,...o.set}}; } }catch{} }
+function loadLocal(){ daDoc=true; try{ const o=JSON.parse(localStorage.getItem('tvrt.v1')||'null'); if(o){ P={...P,...o,set:o.set&&o.set.ts?{...P.set,...o.set}:P.set}; } /* cài đặt chưa từng chỉnh thì theo lịch mặc định */ }catch{} }
 function touch(k,id){ net.dirty[k].add(id); if(!localTimer) localTimer=setTimeout(saveLocal,400); later(1800); }
 function later(ms){ if(!net.timer) net.timer=setTimeout(()=>{ net.timer=0; flush(); },ms); }
 function body(k,ids){
@@ -378,6 +390,15 @@ function lessonRow(l,name,page){
     <span class="cnt">${t.known||t.learn?`Đã thuộc ${t.known}/${t.n} từ${t.learn?`, đang học ${t.learn}`:''}`:`${t.n} từ${cs.length?`, ${cs.length} câu viết lại`:''}`}</span></summary>
     <div class="more"><button type="button" class="btn small main" data-do="lesson" data-l="${l}">Học bài này</button><button type="button" class="btn small" data-do="cards" data-l="${l}">Thẻ nhớ</button><button type="button" class="btn small" data-do="typing" data-l="${l}">Gõ từ</button>${cs.length?`<button type="button" class="btn small" data-do="cauof" data-l="${l}">Viết lại câu</button>`:''}<button type="button" class="btn small" data-do="listof" data-l="${l}">Xem từ</button>${byB[l]?`<a class="btn small" href="#bai-doc/${l}">Tóm tắt bài</a>`:''}</div></details>`;
 }
+function roadHtml(l){
+  const r=road(), t=dayNum(), ex=l!==null&&l>0?t+l:null, c6=C6().filter(c=>!box('c',c.id)).length, cx=C.length-C6().length;
+  const on=!r.r6&&(!P.set.ext||!r.rx)?3:r.r6?1:2, ttl=(i,s)=>`<b>${on===i?`<mark>${s}</mark>`:s}</b>`;
+  const rev=r.end?r.end+1:t, late=ex!==null&&r.end&&r.end>=ex;
+  return `<h3 class="roadh">Lộ trình</h3><ol class="road">
+    <li>${ttl(1,'1. Sáu bài thi')}<small>${r.r6?`Còn ${r.r6} từ mới${c6?`, ${c6} câu viết lại`:''}`:'Đã mở hết từ mới'}</small><span>${r.e6?'xong khoảng '+dm(r.e6):'xong'}</span></li>
+    <li>${ttl(2,'2. 42 bài còn lại')}<small>${!P.set.ext?`${r.rx} từ, ${cx} câu, đang tắt. <button type="button" class="link" data-do="exton">Bật học thêm</button>`:r.rx?`Còn ${r.rx} từ mới, ${cx} câu viết lại`:'Đã mở hết từ mới'}</small><span>${!P.set.ext?'chưa xếp':r.ex?'xong khoảng '+dm(r.ex):'xong'}</span></li>
+    <li>${ttl(3,'3. Ôn tổng và thi thử')}<small>${ex===null?'Điền ngày thi để biết còn bao nhiêu ngày ôn':late?'Chưa còn ngày nào để ôn: tăng số từ mới mỗi ngày hoặc tắt bớt chặng 2':`${ex-rev} ngày chỉ ôn lại, mỗi tuần làm một đề thi thử`}</small><span>${ex===null?'':late?'thiếu ngày':rev>=ex?'ngày thi '+dm(ex):`${dm(rev)} đến ${dm(ex)}`}</span></li></ol>`;
+}
 function vHome(){
   const p=today(), six=W.filter(w=>w.t<3), t6=tally(six), tc=tally(C6(),'c'), l=daysLeft(), bits=[], rest=newW().length;
   if(p.nw.length) bits.push(p.nw.length+'&nbsp;từ&nbsp;mới'); if(p.rv.length) bits.push(p.rv.length+'&nbsp;từ&nbsp;ôn&nbsp;lại'); if(p.cs.length) bits.push(p.cs.length+'&nbsp;câu&nbsp;viết&nbsp;lại');
@@ -386,10 +407,10 @@ function vHome(){
   const h1=waiting?'Đang tải tiến độ của bạn':bits.length?`${did?'Còn':'Hôm nay'}: ${bits.join(', ')}`:'Xong phần hôm nay rồi';
   const lead=waiting?'Chờ vài giây để lấy lại những từ bạn đã học.':bits.length?`Khoảng ${mins} phút${p.rv.length>40?', chia thành nhiều lượt':''}. ${p.jam?'Bài ôn đang dồn lại nên hôm nay tạm chưa thêm từ mới.':'Câu hỏi theo hai phần của đề thi: chọn từ đồng nghĩa và viết lại câu.'}`:'Nghỉ được rồi. Nếu còn sức, học thêm vài từ mới hoặc làm một đề thi thử.';
   const wk=[...Array(7)].map((_,i)=>{ const d=new Date(); d.setDate(d.getDate()-6+i); return {n:(P.days[dayKey(d)]||[0,0])[1],d:DOW[d.getDay()],now:i===6}; }), top=Math.max(1,...wk.map(x=>x.n));
-  const need=l!==null&&l>0?Math.ceil(rest/Math.max(1,l-3)):0, fit=PER.find(x=>x>=need)||60, end=Math.ceil(rest/P.set.n);
+  const sweep=Math.min(SWEEP[1],Math.ceil(W.filter(inScope).length/130)), keep=l>0?Math.min(Math.max(spare(l),sweep),Math.max(3,Math.floor(l/3))):3, need=l!==null&&l>0?Math.ceil(rest/Math.max(1,l-keep)):0, fit=PER.find(x=>x>=need)||60, end=Math.ceil(rest/P.set.n);
   const goal=!rest?'Bạn đã mở hết từ mới trong phạm vi này, giờ chỉ còn ôn lại.':l===null?`Mỗi ngày ${P.set.n} từ mới thì khoảng ngày ${dm(dayNum()+end-1)} bạn học hết ${rest} từ còn lại. Điền ngày thi để lịch ôn dồn về đúng những ngày cuối.`
     :l<0?'Ngày thi đã qua. Đổi ngày khác nếu bạn thi lại.':l===0?'Hôm nay thi rồi. Xem lướt mục “Từng sai” rồi đi thi thật thoải mái nhé.'
-    :`Còn ${l} ngày. Để học hết ${rest} từ chưa học và chừa ba ngày cuối ôn lại, mỗi ngày cần khoảng ${need} từ mới.`;
+    :`Còn ${l} ngày tới ngày thi. Để học hết ${rest} từ chưa học và chừa ${keep} ngày cuối ôn lại, mỗi ngày cần khoảng ${need} từ mới.`;
   const mock=ex&&!ex.done?'Làm tiếp đề thi thử':'Thi thử', wrong=wrongOnes().length, others=LESSONS.filter(x=>!STAR.includes(x[0])), extN=W.length-six.length, extC=C.length-tc.n;
   return `<div class="band"><div class="in">
     <div class="plan"><h1>${h1}</h1><p>${lead}</p>
@@ -403,7 +424,9 @@ function vHome(){
       <section><h2>Kế hoạch</h2>
         <label class="field" for="exam">Ngày thi<input type="date" id="exam" value="${esc(P.set.exam)}"></label>
         <label class="field" for="per">Từ mới mỗi ngày<select id="per">${[...new Set([...PER,P.set.n])].sort((a,b)=>a-b).map(x=>`<option value="${x}"${x===P.set.n?' selected':''}>${x} từ</option>`).join('')}</select></label>
-        <p>${goal}${need&&fit!==P.set.n&&need>0?` <button type="button" class="link" data-do="fit" data-n="${fit}">Đổi thành ${fit} từ</button>`:''}</p></section>
+        <p>${goal}${need&&fit!==P.set.n&&need>0?` <button type="button" class="link" data-do="fit" data-n="${fit}">Đổi thành ${fit} từ</button>`:''}</p>
+        ${P.set.exam===PLAN.exam&&l>0?`<p class="soft">Ngày thi đang để tạm 30/6/2027 vì bạn nói khoảng 6 tháng nữa thi. Có ngày chính xác thì sửa ở ô Ngày thi, lịch sẽ tự tính lại.</p>`:''}
+        ${roadHtml(l)}</section>
       <section><h2>7 ngày qua</h2>
         <div class="week${wk.some(x=>x.n)?'':' zero'}">${wk.map(x=>`<div class="${x.n?'':'none'}"><div class="bar">${x.n||''}<i style="height:${x.n?Math.max(6,x.n/top*66):3}px"></i></div><span${x.now?' class="now"':''}>${x.d}</span></div>`).join('')}</div>
         <p class="soft">${wk.some(x=>x.n)?'Số câu đã trả lời mỗi ngày.':'Học xong buổi đầu tiên, số câu bạn trả lời mỗi ngày sẽ hiện ở đây.'}</p></section>
@@ -642,7 +665,7 @@ const DO={
   wrong:()=>drill('syn',wrongOnes(),'Lượt ôn từ từng sai'), quizlist:()=>drill('syn',listNow(),'Lượt trắc nghiệm'),
   cauof:b=>{ pa={mode:pa.mode,nohint:pa.nohint,l:b.dataset.l,k:'all'}; location.hash='viet-lai-cau'; },
   listof:b=>{ wl={q:'',l:b.dataset.l,f:'all',hide:wl.hide,n:60}; location.hash='tu-vung'; },
-  fit:b=>change(()=>P.set.n=Number(b.dataset.n)),
+  fit:b=>change(()=>P.set.n=Number(b.dataset.n)), exton:()=>change(()=>P.set.ext=true),
   export:()=>{ saveLocal(); const data=packed(), inApp=!!window.claude; io.code=data; // trong Claude không tải file được, nên chỉ tạo mã
     io.msg=inApp?'Đã tạo mã sao lưu ở ô bên dưới. Bấm Chép mã rồi dán vào ghi chú của bạn, hoặc vào trang này ở máy khác.':'Đã tạo bản sao lưu. Nếu không thấy file tải về, hãy chép đoạn mã bên dưới.';
     if(!inApp) try{ const a=document.createElement('a'), u=URL.createObjectURL(new Blob([data],{type:'application/json'})); a.href=u; a.download='tien-do-tu-vung-'+dayKey()+'.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),10000); }catch{}
